@@ -11,6 +11,7 @@ export function formatDecisionCard(report: AnalysisReport): string {
     `CURRENT PRICE: ${report.currentPrice}`,
     "",
     `STANCE: ${report.stance}`,
+    ...sessionLines(report),
     `REGIME: ${report.marketRegime}`,
     `FUNDAMENTAL: ${report.fundamentalBias}`,
     `TECHNICAL: ${report.technicalBias}`,
@@ -46,7 +47,31 @@ export function formatDecisionCard(report: AnalysisReport): string {
     "",
     `DECISION: ${report.decision === "NO_TRADE" ? "NO_TRADE" : `${report.decision} SETUP`}`,
     "",
+    "WHY:",
+    ...whyLines(report),
+    "",
     report.disclaimer,
     "----------------------------------",
   ].join("\n");
+}
+
+function sessionLines(report: AnalysisReport): string[] {
+  const flag =
+    report.session.inSession === undefined ? "" : report.session.inSession ? " (in session)" : " (outside session)";
+  return [`SESSION: ${report.session.name}${flag}`, ...report.session.notes.map((note) => `  ${note}`)];
+}
+
+function whyLines(report: AnalysisReport): string[] {
+  const last = report.explanation.at(-1);
+  if (!last) {
+    return ["no reasoning chain produced"];
+  }
+  return [
+    `FACT: ${last.fact}`,
+    `INTERPRETATION: ${last.interpretation}`,
+    `TRANSMISSION: ${last.transmission}`,
+    `MARKET IMPACT: ${last.marketImpact}`,
+    `TECHNICAL: ${last.technicalConfirmation}`,
+    `SCENARIO: ${last.tradeScenario}`,
+  ];
 }

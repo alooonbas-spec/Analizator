@@ -278,6 +278,13 @@ export const gbpnzd: Instrument = instrument({
   quoteSymbol: "NZD",
   country: "GB",
   session: "London",
+  tradingHours: {
+    timezone: "Europe/London",
+    sessions: [
+      { name: "London", open: "08:00", close: "16:30" },
+      { name: "New York overlap", open: "13:00", close: "16:30" },
+    ],
+  },
   tickSize: 0.0001,
   pointValue: 1,
   spread: 0.00012,

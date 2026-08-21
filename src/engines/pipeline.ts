@@ -40,6 +40,7 @@ import { ScenarioAnalysisEngine, TradeScenarioEngine } from "./scenario.js";
 import { SentimentEngine } from "./sentiment.js";
 import { DynamicWeightingEngine, SignalEngine } from "./signal.js";
 import { MomentumEngine } from "./momentum.js";
+import { SessionEngine } from "./session.js";
 import { MultiTimeframeEngine } from "./timeframe.js";
 import { VolatilityEngine } from "./volatility.js";
 import { biasFromNet, emptyScore } from "./scoring.js";
@@ -62,6 +63,7 @@ export class UniversalAnalysisPipeline {
     private readonly breakout = new BreakoutEngine(),
     private readonly vol = new VolatilityEngine(),
     private readonly momentum = new MomentumEngine(),
+    private readonly session = new SessionEngine(),
     private readonly liquidity = new LiquidityEngine(),
     private readonly regime = new MarketRegimeEngine(),
     private readonly behavioral = new BehavioralEngine(),
@@ -100,6 +102,8 @@ export class UniversalAnalysisPipeline {
     const audit = new AuditTrail();
     const timeframes = options.timeframes ?? DEFAULT_TIMEFRAME_STACK;
     const asOf = options.asOf ?? snapshot.asOf;
+    const session = this.session.classify(asOf, snapshot.instrument);
+    audit.record("IDENTIFY_SESSION", { name: session.name, inSession: session.inSession ?? "unknown" });
 
     if (!this.limiter.allow(snapshot.instrument.id)) {
       this.logger.warn("rate limit hit", { instrument: snapshot.instrument.id });
@@ -309,6 +313,7 @@ export class UniversalAnalysisPipeline {
 
     const facts = [
       `price ${snapshot.quote.price} asOf ${asOf.toISOString()}`,
+      `session ${session.name}${session.inSession === undefined ? " (hours not supplied)" : session.inSession ? " in-session" : " outside session"}`,
       `regime ${marketRegime}`,
       `fundamental net ${fundamental.net.toFixed(1)}`,
       `macro net ${mergedMacro.net.toFixed(1)}`,
@@ -369,6 +374,7 @@ export class UniversalAnalysisPipeline {
       dataQuality: [quoteQuality],
       timeframes,
       relativeValue: relative.kind,
+      session,
       auditId: audit.trailId,
       disclaimer: ANALYSIS_DISCLAIMER,
     };

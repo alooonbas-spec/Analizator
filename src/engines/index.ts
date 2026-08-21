@@ -20,6 +20,7 @@ export { RiskEngine, CostEngine, RiskRewardEngine, ExpectedValueEngine } from ".
 export { NoTradeEngine } from "./no-trade.js";
 export { TradeScenarioEngine, ScenarioAnalysisEngine } from "./scenario.js";
 export { ExplanationEngine } from "./explanation.js";
+export { SessionEngine } from "./session.js";
 export { MultiTimeframeEngine } from "./timeframe.js";
 export { PostTradeEngine, PerformanceEngine } from "./performance.js";
 export { ModelValidationEngine, AdaptiveLearningEngine } from "./validation.js";

@@ -55,6 +55,7 @@ UniversalAnalysisPipeline   ← single decision core
         ├── Relative Value / Intermarket / Geopolitical
         ├── Sentiment / Event risk / Catalysts
         ├── Multi-timeframe structure / Extremes / Breakout
+        ├── Session (hours only; city name is not an open/close clock)
         ├── Volatility / Liquidity / Regime / Behavioral models
         ├── Dynamic weights → Signal score
         ├── Contradiction / Cost / Risk / Expected value
@@ -91,8 +92,13 @@ Fixture names are synthetic series for tests and demos, not live market data.
 npm run analyze -- gbpnzd
 npm run analyze -- --json btcusd
 npm run analyze -- --file path/to/snapshot.json
+npm run analyze -- --universe
 npx tsx scripts/demo.ts
 ```
+
+`--universe` runs the same engine over the bundled fixtures and prints a review table (actionable rows first, then confidence). It is not a forecast ranking.
+
+In-session status is computed only when `tradingHours` are supplied. A session name such as `London` is a label, not a clock.
 
 ## Paper trading and walk-forward
 

@@ -191,6 +191,12 @@ export interface RiskPlan {
   notes: string[];
 }
 
+export interface SessionSnapshot {
+  name: string;
+  inSession?: boolean;
+  notes: string[];
+}
+
 export interface AnalysisReport {
   instrument: Instrument;
   profile: InstrumentProfile;
@@ -236,6 +242,7 @@ export interface AnalysisReport {
   dataQuality: DataQualityReport[];
   timeframes: readonly TimeframeSpec[];
   relativeValue: RelativeValueKind;
+  session: SessionSnapshot;
   auditId: string;
   disclaimer: string;
 }

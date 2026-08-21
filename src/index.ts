@@ -17,3 +17,4 @@ export { MemoryPaperBroker } from "./paper/memory-broker.js";
 export { RegistryCandleProvider } from "./data/registry-provider.js";
 export { SnapshotWalkForward } from "./backtest/runner.js";
 export { InMemoryTradeJournal } from "./journal/memory-journal.js";
+export { UniverseScanner, formatUniverseTable } from "./scan/universe.js";

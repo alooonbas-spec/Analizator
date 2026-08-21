@@ -95,6 +95,8 @@ describe("UniversalAnalysisPipeline across asset classes", () => {
     expect(report.stop).toBeDefined();
     expect(report.stop!).toBeLessThan(report.currentPrice);
     expect(report.noTradeConditions).toEqual([]);
+    expect(report.session.name).toBe("London");
+    expect(report.session.inSession).toBe(true);
   });
 
   it("runs EURUSD and ETHUSD through the same pipeline as GBPNZD and BTCUSD", () => {

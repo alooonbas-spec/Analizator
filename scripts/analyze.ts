@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { createEngine, formatDecisionCard, SnapshotValidationError } from "../src/index.js";
+import { createEngine, formatDecisionCard, formatUniverseTable, SnapshotValidationError, UniverseScanner } from "../src/index.js";
 import { AS_OF, FIXTURE_SNAPSHOTS, type FixtureName } from "../tests/fixtures.js";
 import { marketSnapshotSchema } from "../src/schemas/index.js";
 
@@ -12,6 +12,7 @@ function usage(): string {
     "  npx tsx scripts/analyze.ts <fixture>",
     "  npx tsx scripts/analyze.ts --json <fixture>",
     "  npx tsx scripts/analyze.ts --file <snapshot.json>",
+    "  npx tsx scripts/analyze.ts --universe",
     "",
     `Fixtures: ${Object.keys(FIXTURE_SNAPSHOTS).join(", ")}`,
     "",
@@ -51,6 +52,13 @@ const args = process.argv.slice(2);
 try {
   if (args.length === 0 || args[0] === "--help" || args[0] === "-h") {
     process.stdout.write(`${usage()}\n`);
+  } else if (args[0] === "--universe") {
+    const scanner = new UniverseScanner(engine);
+    const rows = scanner.scan(
+      Object.values(FIXTURE_SNAPSHOTS).map((factory) => factory()),
+      { asOf: AS_OF },
+    );
+    process.stdout.write(`${formatUniverseTable(rows)}\n`);
   } else if (args[0] === "--file") {
     const path = args[1];
     if (!path) {
