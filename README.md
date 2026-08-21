@@ -108,7 +108,7 @@ npx tsx scripts/demo.ts
 
 `--template` prints the fixture snapshot as JSON so callers can see the required shape. It is still synthetic fixture data, not a live quote.
 
-`--replay` walks an already-supplied candle series bar by bar. The quote at each step is that bar's close. Future prints are dropped. The decision mix is not a proof of edge.
+`--replay` walks an already-supplied candle series bar by bar. The quote at each step is that bar's close. Future prints are dropped. The decision mix is not a proof of edge. `--paper` paper-fills those decisions on later supplied OHLC only.
 
 `--walk-dir` runs the same pipeline over JSON snapshots in a directory. An empty directory stays empty.
 

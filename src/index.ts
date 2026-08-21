@@ -14,6 +14,8 @@ export * from "./data/sources.js";
 export { createEngine } from "./factory.js";
 export { SnapshotValidationError, PaperExecutionError } from "./errors.js";
 export { MemoryPaperBroker } from "./paper/memory-broker.js";
+export { ReplayPaperTrader, formatPaperReplay } from "./paper/replay-fills.js";
+export type { PaperScenario, ReplayPaperTrade, ReplayPaperResult } from "./paper/replay-fills.js";
 export { RegistryCandleProvider } from "./data/registry-provider.js";
 export { SnapshotWalkForward } from "./backtest/runner.js";
 export { sliceSnapshotAsOf } from "./backtest/asof.js";

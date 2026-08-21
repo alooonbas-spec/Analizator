@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { createEngine, CandleReplay, formatComparison, formatCompleteness, formatDecisionCard, formatReplay, formatUniverseTable, formatWalk, InstrumentComparer, loadSnapshotsFromDir, SnapshotValidationError, SnapshotWalkForward, UniverseScanner } from "../src/index.js";
+import { createEngine, CandleReplay, formatComparison, formatCompleteness, formatDecisionCard, formatPaperReplay, formatReplay, formatUniverseTable, formatWalk, InstrumentComparer, loadSnapshotsFromDir, ReplayPaperTrader, SnapshotValidationError, SnapshotWalkForward, UniverseScanner } from "../src/index.js";
 import { AS_OF, FIXTURE_SNAPSHOTS, type FixtureName } from "../tests/fixtures.js";
 import { marketSnapshotSchema } from "../src/schemas/index.js";
 
@@ -17,6 +17,7 @@ function usage(): string {
     "  npx tsx scripts/analyze.ts --audit <fixture>",
     "  npx tsx scripts/analyze.ts --template <fixture>",
     "  npx tsx scripts/analyze.ts --replay <fixture>",
+    "  npx tsx scripts/analyze.ts --replay <fixture> --paper",
     "  npx tsx scripts/analyze.ts --walk-dir <directory>",
     "",
     `Fixtures: ${Object.keys(FIXTURE_SNAPSHOTS).join(", ")}`,
@@ -113,8 +114,14 @@ try {
       process.stderr.write(`--replay requires a fixture name\n${usage()}\n`);
       process.exitCode = 1;
     } else {
-      const result = new CandleReplay(engine).run(factory(), { timeframe });
+      const snapshot = factory();
+      const result = new CandleReplay(engine).run(snapshot, { timeframe });
       process.stdout.write(`${formatReplay(result)}\n`);
+      if (args.includes("--paper")) {
+        const series = snapshot.candles[timeframe] ?? [];
+        const paper = new ReplayPaperTrader().simulate({ series, reports: result.reports });
+        process.stdout.write(`${formatPaperReplay(paper)}\n`);
+      }
     }
   } else if (args[0] === "--walk-dir") {
     const dir = args[1];
