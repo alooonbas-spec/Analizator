@@ -96,8 +96,8 @@ npx tsx scripts/demo.ts
 
 ## Paper trading and walk-forward
 
-`MemoryPaperBroker` records fills only when the caller supplies `fillPrice`. `RegistryCandleProvider` returns registered candles or an empty array. `SnapshotWalkForward` runs the same pipeline over a sequence of caller-supplied snapshots. None of these layers invent prices.
+`MemoryPaperBroker` records fills only when the caller supplies `fillPrice`. `InMemoryTradeJournal` stores closed trades for performance slices. `RegistryCandleProvider` returns registered candles or an empty array. `SnapshotWalkForward` runs the same pipeline over a sequence of caller-supplied snapshots. None of these layers invent prices.
 
 ```ts
-import { MemoryPaperBroker, SnapshotWalkForward } from "universal-market-engine";
+import { MemoryPaperBroker, InMemoryTradeJournal, SnapshotWalkForward } from "universal-market-engine";
 ```

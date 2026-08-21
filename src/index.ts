@@ -16,3 +16,4 @@ export { SnapshotValidationError, PaperExecutionError } from "./errors.js";
 export { MemoryPaperBroker } from "./paper/memory-broker.js";
 export { RegistryCandleProvider } from "./data/registry-provider.js";
 export { SnapshotWalkForward } from "./backtest/runner.js";
+export { InMemoryTradeJournal } from "./journal/memory-journal.js";

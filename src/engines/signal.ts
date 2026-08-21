@@ -39,21 +39,32 @@ export class SignalEngine {
     let bear = 0;
     let neutral = 0;
     let confidence = 0;
-    let wsum = 0;
+    let directionalWeight = 0;
+    let confidenceWeight = 0;
     for (const key of Object.values(FactorKey)) {
       const score = byFactor[key];
       const w = weights[key] ?? 0;
       if (!score || w <= 0) {
         continue;
       }
-      const usable = score.sufficiency === "INSUFFICIENT" ? 0.25 : score.sufficiency === "PARTIAL" ? 0.7 : 1;
+      if (score.sufficiency === "INSUFFICIENT") {
+        confidenceWeight += w * 0.25;
+        continue;
+      }
+      const usable = score.sufficiency === "PARTIAL" ? 0.7 : 1;
+      confidence += score.confidence * w * usable;
+      confidenceWeight += w * usable;
+      const directional = score.bull + score.bear;
+      if (directional < 1) {
+        neutral += score.neutral * w * usable;
+        continue;
+      }
       bull += score.bull * w * usable;
       bear += score.bear * w * usable;
       neutral += score.neutral * w * usable;
-      confidence += score.confidence * w * usable;
-      wsum += w * usable;
+      directionalWeight += w * usable;
     }
-    if (wsum === 0) {
+    if (confidenceWeight === 0) {
       return {
         weights,
         byFactor,
@@ -65,11 +76,11 @@ export class SignalEngine {
         stance: Stance.NO_TRADE,
       };
     }
-    const b = clamp(bull / wsum);
-    const s = clamp(bear / wsum);
-    const n = clamp(neutral / wsum);
+    const b = directionalWeight === 0 ? 0 : clamp(bull / directionalWeight);
+    const s = directionalWeight === 0 ? 0 : clamp(bear / directionalWeight);
+    const n = clamp(neutral / confidenceWeight);
     const net = b - s;
-    const conf = clamp(confidence / wsum);
+    const conf = clamp(confidence / confidenceWeight);
     return {
       weights,
       byFactor,

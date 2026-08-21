@@ -15,6 +15,7 @@ export class NoTradeEngine {
     entry: EntryChecklist;
     costs: CostBreakdown;
     dataMissing: string[];
+    directionalStance: boolean;
   }): NoTradeReason[] {
     const reasons: NoTradeReason[] = [];
     if (input.sufficiency === DataSufficiency.INSUFFICIENT || input.dataMissing.length > 0 && input.sufficiency !== DataSufficiency.SUFFICIENT) {
@@ -46,17 +47,19 @@ export class NoTradeEngine {
         detail: input.contradictions.filter((c) => c.critical).map((c) => c.detail).join("; "),
       });
     }
-    if (!input.entry.context) {
-      reasons.push({ code: NoTradeReasonCode.MISSING_CONTEXT, detail: "higher-timeframe context not aligned" });
-    }
-    if (!input.entry.setup) {
-      reasons.push({ code: NoTradeReasonCode.WEAK_SETUP, detail: "setup quality insufficient" });
-    }
-    if (!input.entry.trigger) {
-      reasons.push({ code: NoTradeReasonCode.MISSING_TRIGGER, detail: "no execution trigger" });
-    }
-    if (!input.entry.risk) {
-      reasons.push({ code: NoTradeReasonCode.POOR_RR, detail: "risk/reward gate failed" });
+    if (input.directionalStance) {
+      if (!input.entry.context) {
+        reasons.push({ code: NoTradeReasonCode.MISSING_CONTEXT, detail: "higher-timeframe context not aligned" });
+      }
+      if (!input.entry.setup) {
+        reasons.push({ code: NoTradeReasonCode.WEAK_SETUP, detail: "setup quality insufficient" });
+      }
+      if (!input.entry.trigger) {
+        reasons.push({ code: NoTradeReasonCode.MISSING_TRIGGER, detail: "no execution trigger" });
+      }
+      if (!input.entry.risk) {
+        reasons.push({ code: NoTradeReasonCode.POOR_RR, detail: "risk/reward gate failed" });
+      }
     }
     if (input.costs.veto) {
       reasons.push({

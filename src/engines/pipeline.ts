@@ -255,6 +255,11 @@ export class UniversalAnalysisPipeline {
           ? DataSufficiency.INSUFFICIENT
           : DataSufficiency.PARTIAL;
 
+    const directionalStance =
+      combined.stance === Stance.LONG ||
+      combined.stance === Stance.STRONG_LONG ||
+      combined.stance === Stance.SHORT ||
+      combined.stance === Stance.STRONG_SHORT;
     const noTradeReasons = this.noTrade.reasons({
       sufficiency,
       stale,
@@ -266,6 +271,7 @@ export class UniversalAnalysisPipeline {
       entry,
       costs,
       dataMissing: missingCritical,
+      directionalStance,
     });
 
     let decision = this.entry.decision(entry, combined.stance);

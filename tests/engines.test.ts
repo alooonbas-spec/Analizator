@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CentralBankEngine, MarketStructureEngine, AdaptiveLearningEngine, FactorKey, RiskRewardEngine, MomentumEngine } from "../src/index.js";
+import { CentralBankEngine, MarketStructureEngine, AdaptiveLearningEngine, FactorKey, RiskRewardEngine, MomentumEngine, SignalEngine, DataSufficiency } from "../src/index.js";
 import { candleSchema } from "../src/schemas/index.js";
 import { generateCandles, bankSource, AS_OF, bondSnapshot, exchangeSource } from "./fixtures.js";
 import { MIN_WEIGHT_UPDATE_SAMPLE } from "../src/constants.js";
@@ -151,5 +151,57 @@ describe("MomentumEngine", () => {
     const score = new MomentumEngine().evaluate(candles);
     expect(score.net).toBeGreaterThan(0);
     expect(score.assessments[0]?.notes.join(" ")).toMatch(/not a forecast/);
+  });
+});
+
+function score(engine: string, bull: number, bear: number, sufficiency: DataSufficiency) {
+  return {
+    engine,
+    bull,
+    bear,
+    neutral: 100 - Math.max(bull, bear),
+    net: bull - bear,
+    confidence: 70,
+    assessments: [],
+    missing: sufficiency === DataSufficiency.INSUFFICIENT ? ["x"] : [],
+    sufficiency,
+  };
+}
+
+describe("SignalEngine", () => {
+  it("does not let missing or non-directional engines dilute a bullish stack toward zero", () => {
+    const weights = {
+      [FactorKey.FUNDAMENTAL]: 0.4,
+      [FactorKey.MACRO]: 0.1,
+      [FactorKey.RELATIVE_STRENGTH]: 0.05,
+      [FactorKey.INTERMARKET]: 0.05,
+      [FactorKey.GEOPOLITICAL]: 0.05,
+      [FactorKey.SENTIMENT]: 0.05,
+      [FactorKey.REGIME]: 0.05,
+      [FactorKey.STRUCTURE]: 0.15,
+      [FactorKey.MOMENTUM]: 0.05,
+      [FactorKey.LIQUIDITY]: 0.02,
+      [FactorKey.VOLATILITY]: 0.02,
+      [FactorKey.EVENT_RISK]: 0.01,
+    };
+    const combined = new SignalEngine().combine(
+      {
+        [FactorKey.FUNDAMENTAL]: score("fundamental", 80, 0, DataSufficiency.SUFFICIENT),
+        [FactorKey.MACRO]: score("macro", 0, 0, DataSufficiency.INSUFFICIENT),
+        [FactorKey.RELATIVE_STRENGTH]: score("rs", 0, 0, DataSufficiency.INSUFFICIENT),
+        [FactorKey.INTERMARKET]: score("im", 0, 0, DataSufficiency.INSUFFICIENT),
+        [FactorKey.GEOPOLITICAL]: score("geo", 0, 0, DataSufficiency.SUFFICIENT),
+        [FactorKey.SENTIMENT]: score("sent", 0, 0, DataSufficiency.INSUFFICIENT),
+        [FactorKey.REGIME]: score("regime", 55, 0, DataSufficiency.SUFFICIENT),
+        [FactorKey.STRUCTURE]: score("structure", 60, 0, DataSufficiency.SUFFICIENT),
+        [FactorKey.MOMENTUM]: score("mom", 50, 0, DataSufficiency.SUFFICIENT),
+        [FactorKey.LIQUIDITY]: score("liq", 0, 0, DataSufficiency.PARTIAL),
+        [FactorKey.VOLATILITY]: score("vol", 0, 0, DataSufficiency.SUFFICIENT),
+        [FactorKey.EVENT_RISK]: score("event", 0, 0, DataSufficiency.SUFFICIENT),
+      },
+      weights,
+    );
+    expect(combined.net).toBeGreaterThan(40);
+    expect(combined.stance).toBe("LONG");
   });
 });

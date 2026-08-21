@@ -10,6 +10,7 @@ export function formatDecisionCard(report: AnalysisReport): string {
     `ASSET CLASS: ${report.assetClass}`,
     `CURRENT PRICE: ${report.currentPrice}`,
     "",
+    `STANCE: ${report.stance}`,
     `REGIME: ${report.marketRegime}`,
     `FUNDAMENTAL: ${report.fundamentalBias}`,
     `TECHNICAL: ${report.technicalBias}`,

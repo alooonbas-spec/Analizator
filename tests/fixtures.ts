@@ -97,7 +97,7 @@ export function generateCandles(input: {
 }
 
 export function stackCandles(start: number, seed: number, end = AS_OF, pullbackOnH4 = false): Record<string, Candle[]> {
-  return {
+  const raw = {
     D1: generateCandles({
       timeframe: "D1",
       start,
@@ -166,6 +166,33 @@ export function stackCandles(start: number, seed: number, end = AS_OF, pullbackO
       volume: 40,
     }),
   };
+  const anchor = raw.D1[raw.D1.length - 1]?.close;
+  if (anchor === undefined || anchor <= 0) {
+    return raw;
+  }
+  return {
+    D1: raw.D1,
+    H4: alignToPrice(raw.H4, anchor),
+    H1: alignToPrice(raw.H1, anchor),
+    M15: alignToPrice(raw.M15, anchor),
+    M5: alignToPrice(raw.M5, anchor),
+    M1: alignToPrice(raw.M1, anchor),
+  };
+}
+
+function alignToPrice(candles: Candle[], targetClose: number): Candle[] {
+  const last = candles[candles.length - 1];
+  if (!last || last.close <= 0) {
+    return candles;
+  }
+  const scale = targetClose / last.close;
+  return candles.map((c) => ({
+    ...c,
+    open: c.open * scale,
+    high: c.high * scale,
+    low: c.low * scale,
+    close: c.close * scale,
+  }));
 }
 
 export function instrument(partial: Partial<Instrument> & Pick<Instrument, "id" | "symbol" | "name" | "assetClass">): Instrument {
@@ -194,13 +221,14 @@ export function baseSnapshot(input: {
   const last = htfLast ?? candles.M1?.[candles.M1.length - 1];
   const price = last?.close ?? input.startPrice;
   const sign = input.bullish ? 1 : -1;
+  const halfSpread = input.instrument.spread / 2;
   return {
     asOf: AS_OF,
-    instrument: input.instrument,
+    instrument: { ...input.instrument },
     quote: {
       price,
-      bid: price - input.instrument.spread / 2,
-      ask: price + input.instrument.spread / 2,
+      bid: Math.max(input.instrument.tickSize, price - halfSpread),
+      ask: price + halfSpread,
       timestamp: AS_OF,
       source: exchangeSource(),
     },
@@ -704,9 +732,53 @@ export function etfSnapshot(): MarketSnapshot {
   return snap;
 }
 
+export const eurusd: Instrument = instrument({
+  id: "fx-eurusd",
+  symbol: "EURUSD",
+  name: "Euro vs US Dollar",
+  assetClass: AssetClass.FOREX,
+  currency: "EUR",
+  quoteCurrency: "USD",
+  baseSymbol: "EUR",
+  quoteSymbol: "USD",
+  country: "EU",
+  session: "London",
+  tickSize: 0.0001,
+  pointValue: 1,
+  spread: 0.00008,
+});
+
+export const ethusd: Instrument = instrument({
+  id: "crypto-ethusd",
+  symbol: "ETHUSD",
+  name: "Ether",
+  assetClass: AssetClass.CRYPTO,
+  currency: "ETH",
+  quoteCurrency: "USD",
+  venue: "crypto-exchange",
+  tickSize: 0.01,
+  spread: 0.5,
+});
+
+export function eurusdSnapshot(): MarketSnapshot {
+  const snap = forexSnapshot();
+  snap.instrument = eurusd;
+  snap.relativeValue = snap.relativeValue.map((item) => ({ ...item, pair: eurusd.symbol }));
+  return snap;
+}
+
+export function ethusdSnapshot(): MarketSnapshot {
+  const snap = cryptoSnapshot();
+  snap.instrument = ethusd;
+  snap.relativeValue = snap.relativeValue.map((item) => ({ ...item, pair: ethusd.symbol }));
+  return snap;
+}
+
 export const FIXTURE_SNAPSHOTS = {
   gbpnzd: forexSnapshot,
+  eurusd: eurusdSnapshot,
   btcusd: cryptoSnapshot,
+  ethusd: ethusdSnapshot,
   xauusd: commoditySnapshot,
   aapl: equitySnapshot,
   us10y: bondSnapshot,

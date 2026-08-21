@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { UniversalAnalysisPipeline, DataSufficiency, TradeDecision } from "../src/index.js";
+import { UniversalAnalysisPipeline, DataSufficiency, TradeDecision, marketSnapshotSchema, InMemoryTradeJournal } from "../src/index.js";
 import {
   forexSnapshot,
   cryptoSnapshot,
@@ -8,6 +8,8 @@ import {
   bondSnapshot,
   indexSnapshot,
   etfSnapshot,
+  eurusdSnapshot,
+  ethusdSnapshot,
   AS_OF,
 } from "./fixtures.js";
 
@@ -79,10 +81,69 @@ describe("UniversalAnalysisPipeline across asset classes", () => {
 
   it("vetoes when spread consumes ATR", () => {
     const snap = forexSnapshot();
-    snap.instrument.spread = 50;
+    snap.instrument = { ...snap.instrument, spread: 50 };
     snap.costs.spread = 50;
     const report = engine.analyze(snap, { asOf: AS_OF });
     expect(report.decision).toBe(TradeDecision.NO_TRADE);
     expect(report.costs.veto).toBe(true);
+  });
+
+  it("can emit a LONG setup when context, structure, setup, trigger, and risk agree", () => {
+    const report = engine.analyze(forexSnapshot(), { asOf: AS_OF });
+    expect(report.stance === "LONG" || report.stance === "STRONG_LONG").toBe(true);
+    expect(report.decision).toBe(TradeDecision.LONG);
+    expect(report.stop).toBeDefined();
+    expect(report.stop!).toBeLessThan(report.currentPrice);
+    expect(report.noTradeConditions).toEqual([]);
+  });
+
+  it("runs EURUSD and ETHUSD through the same pipeline as GBPNZD and BTCUSD", () => {
+    const euro = engine.analyze(eurusdSnapshot(), { asOf: AS_OF });
+    const ether = engine.analyze(ethusdSnapshot(), { asOf: AS_OF });
+    expect(euro.assetClass).toBe("FOREX");
+    expect(ether.assetClass).toBe("CRYPTO");
+    expect(euro.profile.relevantFundamentals).toContain("interest rates");
+    expect(ether.profile.relevantFundamentals).toContain("funding");
+    expect(euro.scores.weights.macro).toBeGreaterThan(ether.scores.weights.macro);
+  });
+
+  it("round-trips a snapshot through JSON without inventing fields", () => {
+    const original = forexSnapshot();
+    const revived = marketSnapshotSchema.parse(JSON.parse(JSON.stringify(original)));
+    const report = engine.analyze(revived, { asOf: AS_OF });
+    expect(report.instrument.symbol).toBe("GBPNZD");
+    expect(["LONG", "SHORT", "NO_TRADE"]).toContain(report.decision);
+  });
+
+  it("records a closed trade in the journal for later performance slices", () => {
+    const report = engine.analyze(forexSnapshot(), { asOf: AS_OF });
+    const journal = new InMemoryTradeJournal();
+    journal.record({
+      id: "t1",
+      instrument: report.instrument.symbol,
+      assetClass: report.assetClass,
+      timeframe: "H1",
+      strategy: report.strategyStyle,
+      regime: report.marketRegime,
+      confidence: report.confidence,
+      direction: "LONG",
+      entry: report.currentPrice,
+      stop: report.currentPrice * 0.99,
+      exit: report.currentPrice * 1.01,
+      pnl: 100,
+      r: 1,
+      mae: 0.2,
+      mfe: 1.2,
+      durationMs: 3_600_000,
+      slippage: 0,
+      commission: 0,
+      reasonForEntry: report.primaryScenario.reasoningSummary,
+      reasonForExit: "target",
+      ruleViolations: [],
+      openedAt: AS_OF,
+      closedAt: new Date(AS_OF.getTime() + 3_600_000),
+    });
+    expect(journal.summary().sampleSize).toBe(1);
+    expect(journal.summary().winRate).toBe(1);
   });
 });
