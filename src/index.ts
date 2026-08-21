@@ -16,6 +16,8 @@ export { SnapshotValidationError, PaperExecutionError } from "./errors.js";
 export { MemoryPaperBroker } from "./paper/memory-broker.js";
 export { RegistryCandleProvider } from "./data/registry-provider.js";
 export { SnapshotWalkForward } from "./backtest/runner.js";
+export { sliceSnapshotAsOf } from "./backtest/asof.js";
+export { CandleReplay, decisionMix, formatReplay } from "./backtest/replay.js";
 export { InMemoryTradeJournal } from "./journal/memory-journal.js";
 export { UniverseScanner, formatUniverseTable } from "./scan/universe.js";
 export { InstrumentComparer, formatComparison } from "./compare/pair.js";

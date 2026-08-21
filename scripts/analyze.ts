@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { createEngine, formatComparison, formatCompleteness, formatDecisionCard, formatUniverseTable, InstrumentComparer, SnapshotValidationError, UniverseScanner } from "../src/index.js";
+import { createEngine, CandleReplay, formatComparison, formatCompleteness, formatDecisionCard, formatReplay, formatUniverseTable, InstrumentComparer, SnapshotValidationError, UniverseScanner } from "../src/index.js";
 import { AS_OF, FIXTURE_SNAPSHOTS, type FixtureName } from "../tests/fixtures.js";
 import { marketSnapshotSchema } from "../src/schemas/index.js";
 
@@ -16,6 +16,7 @@ function usage(): string {
     "  npx tsx scripts/analyze.ts --compare <fixture> <fixture>",
     "  npx tsx scripts/analyze.ts --audit <fixture>",
     "  npx tsx scripts/analyze.ts --template <fixture>",
+    "  npx tsx scripts/analyze.ts --replay <fixture>",
     "",
     `Fixtures: ${Object.keys(FIXTURE_SNAPSHOTS).join(", ")}`,
     "",
@@ -101,6 +102,18 @@ try {
       process.exitCode = 1;
     } else {
       process.stdout.write(`${JSON.stringify(factory(), dateReplacer, 2)}\n`);
+    }
+  } else if (args[0] === "--replay") {
+    const name = args[1];
+    const factory = name ? FIXTURE_SNAPSHOTS[name as FixtureName] : undefined;
+    const tfFlag = args.indexOf("--tf");
+    const timeframe = tfFlag >= 0 ? args[tfFlag + 1] : "D1";
+    if (!factory || !timeframe) {
+      process.stderr.write(`--replay requires a fixture name\n${usage()}\n`);
+      process.exitCode = 1;
+    } else {
+      const result = new CandleReplay(engine).run(factory(), { timeframe });
+      process.stdout.write(`${formatReplay(result)}\n`);
     }
   } else if (args[0] === "--file") {
     const path = args[1];

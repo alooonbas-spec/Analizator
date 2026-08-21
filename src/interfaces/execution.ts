@@ -34,6 +34,7 @@ export interface BacktestBarSource {
 export interface BacktestResult {
   reports: AnalysisReport[];
   notes: string[];
+  mix: { LONG: number; SHORT: number; NO_TRADE: number };
 }
 
 /**

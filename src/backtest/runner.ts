@@ -2,6 +2,7 @@ import type { UniversalAnalysisPipeline } from "../engines/pipeline.js";
 import type { AnalysisReport } from "../types/analysis.js";
 import type { MarketSnapshot } from "../types/market.js";
 import type { BacktestResult } from "../interfaces/execution.js";
+import { decisionMix } from "./replay.js";
 
 /**
  * Walks caller-supplied snapshots in order. Each bar/snapshot must already
@@ -15,10 +16,11 @@ export class SnapshotWalkForward {
     const notes = [
       "walk-forward consumed only the snapshots provided by the caller",
       "no OHLC, news, or probability series were synthesized",
+      "the decision mix is a description of engine output, not a proof of edge",
     ];
     for (const snapshot of snapshots) {
       reports.push(this.pipeline.analyze(snapshot));
     }
-    return { reports, notes };
+    return { reports, notes, mix: decisionMix(reports) };
   }
 }

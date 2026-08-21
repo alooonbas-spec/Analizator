@@ -95,6 +95,7 @@ npm run analyze -- --file path/to/snapshot.json
 npm run analyze -- --universe
 npm run analyze -- --compare gbpnzd usdjpy
 npm run analyze -- --audit gbpnzd
+npm run analyze -- --replay gbpnzd
 npx tsx scripts/demo.ts
 ```
 
@@ -105,6 +106,8 @@ npx tsx scripts/demo.ts
 `--audit` lists critical and optional data gaps. Missing optional series are omitted, not filled.
 
 `--template` prints the fixture snapshot as JSON so callers can see the required shape. It is still synthetic fixture data, not a live quote.
+
+`--replay` walks an already-supplied candle series bar by bar. The quote at each step is that bar's close. Future prints are dropped. The decision mix is not a proof of edge.
 
 In-session status is computed only when `tradingHours` are supplied. A session name such as `London` is a label, not a clock.
 
