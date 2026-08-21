@@ -15,6 +15,7 @@ import {
   FactorKey,
   DataSufficiency,
   DEFAULT_TIMEFRAME_STACK,
+  NoTradeReasonCode,
   Stance,
   TradeDecision,
   type WeightedScores,
@@ -291,6 +292,12 @@ export class UniversalAnalysisPipeline {
       dataMissing: missingCritical,
       directionalStance,
     });
+    if (options.halt) {
+      noTradeReasons.push({
+        code: NoTradeReasonCode.EXECUTION_RISK,
+        detail: options.haltReason ?? "caller-imposed halt — the engine does not lift a halt on its own",
+      });
+    }
 
     let decision = this.entry.decision(entry, combined.stance);
     if (noTradeReasons.length > 0) {

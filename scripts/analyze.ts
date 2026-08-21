@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { createEngine, CandleReplay, formatComparison, formatCompleteness, formatDecisionCard, formatReplay, formatUniverseTable, InstrumentComparer, SnapshotValidationError, UniverseScanner } from "../src/index.js";
+import { createEngine, CandleReplay, formatComparison, formatCompleteness, formatDecisionCard, formatReplay, formatUniverseTable, formatWalk, InstrumentComparer, loadSnapshotsFromDir, SnapshotValidationError, SnapshotWalkForward, UniverseScanner } from "../src/index.js";
 import { AS_OF, FIXTURE_SNAPSHOTS, type FixtureName } from "../tests/fixtures.js";
 import { marketSnapshotSchema } from "../src/schemas/index.js";
 
@@ -17,6 +17,7 @@ function usage(): string {
     "  npx tsx scripts/analyze.ts --audit <fixture>",
     "  npx tsx scripts/analyze.ts --template <fixture>",
     "  npx tsx scripts/analyze.ts --replay <fixture>",
+    "  npx tsx scripts/analyze.ts --walk-dir <directory>",
     "",
     `Fixtures: ${Object.keys(FIXTURE_SNAPSHOTS).join(", ")}`,
     "",
@@ -114,6 +115,16 @@ try {
     } else {
       const result = new CandleReplay(engine).run(factory(), { timeframe });
       process.stdout.write(`${formatReplay(result)}\n`);
+    }
+  } else if (args[0] === "--walk-dir") {
+    const dir = args[1];
+    if (!dir) {
+      process.stderr.write(`--walk-dir requires a directory of snapshot JSON files\n${usage()}\n`);
+      process.exitCode = 1;
+    } else {
+      const snapshots = loadSnapshotsFromDir(dir);
+      const result = new SnapshotWalkForward(engine).run(snapshots);
+      process.stdout.write(`${formatWalk(result)}\n`);
     }
   } else if (args[0] === "--file") {
     const path = args[1];

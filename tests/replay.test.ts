@@ -12,6 +12,7 @@ describe("sliceSnapshotAsOf", () => {
     expect(sliced.quote.price).toBe(bar!.close);
     expect(sliced.quote.price).not.toBe(snap.quote.price);
     expect(sliced.candles.D1).toHaveLength(25);
+    expect(sliced.fundamentals.length).toBeGreaterThan(0);
     expect(snap.quote.price).toBe(forexSnapshot().quote.price);
 
     snap.macro.push({

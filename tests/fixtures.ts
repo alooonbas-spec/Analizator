@@ -267,6 +267,18 @@ export function baseSnapshot(input: {
   };
 }
 
+/** Slow-moving fields are dated from the first HTF bar so replay does not treat a persistent rate as unknown until the terminal asOf. Quote, tape, and event prints keep their own timestamps. */
+export function stampSlow(snapshot: MarketSnapshot): MarketSnapshot {
+  const since = snapshot.candles.D1?.[0]?.closeTime ?? snapshot.asOf;
+  const restamp = (ref: DataSourceRef): DataSourceRef => ({ ...ref, timestamp: since });
+  snapshot.fundamentals = snapshot.fundamentals.map((item) => ({ ...item, source: restamp(item.source) }));
+  snapshot.centralBank = snapshot.centralBank?.map((item) => ({ ...item, source: restamp(item.source) }));
+  snapshot.intermarket = snapshot.intermarket.map((item) => ({ ...item, source: restamp(item.source) }));
+  snapshot.sentiment = snapshot.sentiment.map((item) => ({ ...item, source: restamp(item.source) }));
+  snapshot.relativeValue = snapshot.relativeValue.map((item) => ({ ...item, source: restamp(item.source) }));
+  return snapshot;
+}
+
 export const gbpnzd: Instrument = instrument({
   id: "fx-gbpnzd",
   symbol: "GBPNZD",
@@ -446,7 +458,7 @@ export function forexSnapshot(): MarketSnapshot {
       { price: px * 1.008, volume: 900 },
     ],
   };
-  return snap;
+  return stampSlow(snap);
 }
 
 export function cryptoSnapshot(): MarketSnapshot {
@@ -504,7 +516,7 @@ export function cryptoSnapshot(): MarketSnapshot {
     source: exchangeSource(),
     notes: "synthetic tape fields for tests — not a live book",
   };
-  return snap;
+  return stampSlow(snap);
 }
 
 export function commoditySnapshot(): MarketSnapshot {
@@ -560,7 +572,7 @@ export function commoditySnapshot(): MarketSnapshot {
       source: officialSource(),
     },
   ];
-  return snap;
+  return stampSlow(snap);
 }
 
 export function equitySnapshot(): MarketSnapshot {
@@ -607,7 +619,7 @@ export function equitySnapshot(): MarketSnapshot {
       source: officialSource(),
     },
   ];
-  return snap;
+  return stampSlow(snap);
 }
 
 export function bondSnapshot(): MarketSnapshot {
@@ -659,7 +671,7 @@ export function bondSnapshot(): MarketSnapshot {
       source: officialSource(new Date(AS_OF.getTime() - 86_400_000)),
     },
   ];
-  return snap;
+  return stampSlow(snap);
 }
 
 export const spx: Instrument = instrument({
@@ -724,7 +736,7 @@ export function indexSnapshot(): MarketSnapshot {
       source: officialSource(),
     },
   ];
-  return snap;
+  return stampSlow(snap);
 }
 
 export function etfSnapshot(): MarketSnapshot {
@@ -758,7 +770,7 @@ export function etfSnapshot(): MarketSnapshot {
     volume: 80_000_000,
     source: exchangeSource(),
   };
-  return snap;
+  return stampSlow(snap);
 }
 
 export const eurusd: Instrument = instrument({
@@ -793,14 +805,14 @@ export function eurusdSnapshot(): MarketSnapshot {
   const snap = forexSnapshot();
   snap.instrument = eurusd;
   snap.relativeValue = snap.relativeValue.map((item) => ({ ...item, pair: eurusd.symbol }));
-  return snap;
+  return stampSlow(snap);
 }
 
 export function ethusdSnapshot(): MarketSnapshot {
   const snap = cryptoSnapshot();
   snap.instrument = ethusd;
   snap.relativeValue = snap.relativeValue.map((item) => ({ ...item, pair: ethusd.symbol }));
-  return snap;
+  return stampSlow(snap);
 }
 
 export const usdjpy: Instrument = instrument({
@@ -915,7 +927,7 @@ export function usdjpySnapshot(): MarketSnapshot {
       source: officialSource(),
     },
   ];
-  return snap;
+  return stampSlow(snap);
 }
 
 export function usoilSnapshot(): MarketSnapshot {
@@ -964,7 +976,7 @@ export function usoilSnapshot(): MarketSnapshot {
       source: officialSource(),
     },
   ];
-  return snap;
+  return stampSlow(snap);
 }
 
 export function nvdaSnapshot(): MarketSnapshot {
@@ -1011,7 +1023,7 @@ export function nvdaSnapshot(): MarketSnapshot {
       source: officialSource(),
     },
   ];
-  return snap;
+  return stampSlow(snap);
 }
 
 export const FIXTURE_SNAPSHOTS = {

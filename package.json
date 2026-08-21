@@ -20,7 +20,9 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "demo": "tsx scripts/demo.ts",
-    "analyze": "tsx scripts/analyze.ts"
+    "analyze": "tsx scripts/analyze.ts",
+    "universe": "tsx scripts/analyze.ts --universe",
+    "replay": "tsx scripts/analyze.ts --replay gbpnzd"
   },
   "engines": {
     "node": ">=20"

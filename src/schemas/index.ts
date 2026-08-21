@@ -271,6 +271,8 @@ export const analysisOptionsSchema = z.object({
   tradingStyle: z.nativeEnum(StrategyStyle).optional(),
   asOf: z.coerce.date().optional(),
   allowPartialData: z.boolean().optional(),
+  halt: z.boolean().optional(),
+  haltReason: z.string().min(1).optional(),
 });
 
 export const instrumentDriverSchema = z.object({

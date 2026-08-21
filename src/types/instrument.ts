@@ -79,4 +79,6 @@ export interface AnalysisOptions {
   tradingStyle?: StrategyStyle;
   asOf?: Date;
   allowPartialData?: boolean;
+  halt?: boolean;
+  haltReason?: string;
 }

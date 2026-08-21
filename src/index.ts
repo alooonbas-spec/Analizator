@@ -20,5 +20,6 @@ export { sliceSnapshotAsOf } from "./backtest/asof.js";
 export { CandleReplay, decisionMix, formatReplay } from "./backtest/replay.js";
 export { InMemoryTradeJournal } from "./journal/memory-journal.js";
 export { UniverseScanner, formatUniverseTable } from "./scan/universe.js";
+export { loadSnapshotsFromDir, formatWalk } from "./scan/directory.js";
 export { InstrumentComparer, formatComparison } from "./compare/pair.js";
 export { ScenarioMonitor, ScenarioStatus, formatRecheck } from "./monitor/recheck.js";
