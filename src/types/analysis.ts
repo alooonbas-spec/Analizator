@@ -150,6 +150,8 @@ export interface ReasoningStep {
   interpretation: string;
   transmission: string;
   marketImpact: string;
+  technicalConfirmation: string;
+  tradeScenario: string;
 }
 
 export interface NoTradeReason {

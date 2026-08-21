@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CentralBankEngine, MarketStructureEngine, AdaptiveLearningEngine, FactorKey, RiskRewardEngine } from "../src/index.js";
+import { CentralBankEngine, MarketStructureEngine, AdaptiveLearningEngine, FactorKey, RiskRewardEngine, MomentumEngine } from "../src/index.js";
 import { candleSchema } from "../src/schemas/index.js";
 import { generateCandles, bankSource, AS_OF, bondSnapshot, exchangeSource } from "./fixtures.js";
 import { MIN_WEIGHT_UPDATE_SAMPLE } from "../src/constants.js";
@@ -133,5 +133,23 @@ describe("RiskRewardEngine", () => {
     });
     expect(levels?.stop).toBeDefined();
     expect(levels!.stop!).toBeLessThan(100);
+  });
+});
+
+describe("MomentumEngine", () => {
+  it("scores an advancing series as constructive without calling it a buy signal", () => {
+    const candles = generateCandles({
+      timeframe: "H1",
+      start: 100,
+      bars: 40,
+      intervalMs: 3_600_000,
+      endTime: AS_OF,
+      drift: 0.008,
+      noise: 0.0004,
+      seed: 3,
+    });
+    const score = new MomentumEngine().evaluate(candles);
+    expect(score.net).toBeGreaterThan(0);
+    expect(score.assessments[0]?.notes.join(" ")).toMatch(/not a forecast/);
   });
 });

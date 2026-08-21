@@ -8,6 +8,7 @@ export { SentimentEngine } from "./sentiment.js";
 export { MarketStructureEngine, ExtremumEngine } from "./structure.js";
 export { BreakoutEngine } from "./breakout.js";
 export { VolatilityEngine } from "./volatility.js";
+export { MomentumEngine } from "./momentum.js";
 export { LiquidityEngine } from "./liquidity.js";
 export { MarketRegimeEngine } from "./regime.js";
 export { BehavioralEngine } from "./behavioral.js";

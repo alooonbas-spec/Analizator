@@ -79,8 +79,25 @@ Timeframes are a caller-supplied stack (default `D1 → H4 → H1 → M15 → M5
 - Social media is sentiment only, never a fact source.
 - Adaptive weight updates require a statistically sufficient sample and are not applied after one trade or one headline.
 
-## Demo
+Explanation of a decision follows:
+
+FACT → INTERPRETATION → TRANSMISSION MECHANISM → MARKET IMPACT → TECHNICAL CONFIRMATION → TRADE SCENARIO.
+
+## CLI
+
+Fixture names are synthetic series for tests and demos, not live market data.
 
 ```bash
+npm run analyze -- gbpnzd
+npm run analyze -- --json btcusd
+npm run analyze -- --file path/to/snapshot.json
 npx tsx scripts/demo.ts
+```
+
+## Paper trading and walk-forward
+
+`MemoryPaperBroker` records fills only when the caller supplies `fillPrice`. `RegistryCandleProvider` returns registered candles or an empty array. `SnapshotWalkForward` runs the same pipeline over a sequence of caller-supplied snapshots. None of these layers invent prices.
+
+```ts
+import { MemoryPaperBroker, SnapshotWalkForward } from "universal-market-engine";
 ```

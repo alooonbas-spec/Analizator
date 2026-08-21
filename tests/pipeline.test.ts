@@ -6,40 +6,50 @@ import {
   commoditySnapshot,
   equitySnapshot,
   bondSnapshot,
+  indexSnapshot,
+  etfSnapshot,
   AS_OF,
 } from "./fixtures.js";
 
 describe("UniversalAnalysisPipeline across asset classes", () => {
   const engine = new UniversalAnalysisPipeline();
 
-  it("uses one decision pipeline for FOREX, CRYPTO, COMMODITY, EQUITY, and BOND", () => {
+  it("uses one decision pipeline for FOREX, CRYPTO, COMMODITY, EQUITY, BOND, INDEX, and ETF", () => {
     const reports = [
       engine.analyze(forexSnapshot(), { asOf: AS_OF }),
       engine.analyze(cryptoSnapshot(), { asOf: AS_OF }),
       engine.analyze(commoditySnapshot(), { asOf: AS_OF }),
       engine.analyze(equitySnapshot(), { asOf: AS_OF }),
       engine.analyze(bondSnapshot(), { asOf: AS_OF }),
+      engine.analyze(indexSnapshot(), { asOf: AS_OF }),
+      engine.analyze(etfSnapshot(), { asOf: AS_OF }),
     ];
 
-    expect(new Set(reports.map((r) => r.assetClass)).size).toBe(5);
+    expect(new Set(reports.map((r) => r.assetClass)).size).toBe(7);
     for (const report of reports) {
       expect(["LONG", "SHORT", "NO_TRADE"]).toContain(report.decision);
       expect(report.explanation.length).toBeGreaterThan(0);
+      expect(report.explanation[0]?.technicalConfirmation).toBeTruthy();
+      expect(report.explanation[0]?.tradeScenario).toBeTruthy();
       expect(report.disclaimer).toMatch(/Decision-support/);
       expect(report.scores.weights).toBeDefined();
       expect(report.profile.relevantFundamentals.length).toBeGreaterThan(3);
       expect(report.primaryScenario.reasoningSummary).not.toMatch(/guaranteed/i);
     }
 
-    const [fx, crypto, metal, equity, bond] = reports;
+    const [fx, crypto, metal, equity, bond, index, etf] = reports;
     expect(fx?.profile.relevantFundamentals).toContain("interest rates");
     expect(crypto?.profile.relevantFundamentals).toContain("funding");
     expect(metal?.profile.relevantFundamentals).toContain("inventories");
     expect(equity?.profile.relevantFundamentals).toContain("earnings");
     expect(bond?.profile.relevantFundamentals).toContain("yield curve");
+    expect(index?.profile.relevantFundamentals).toContain("constituents");
+    expect(etf?.profile.relevantFundamentals).toContain("premium/discount");
 
     expect(fx?.scores.weights.macro).not.toBeCloseTo(crypto?.scores.weights.macro ?? -1, 6);
     expect(equity?.scores.weights.fundamental).toBeGreaterThan(crypto?.scores.weights.fundamental ?? 1);
+    expect(crypto?.scores.weights.liquidity).toBeGreaterThan(fx?.scores.weights.liquidity ?? 1);
+    expect(bond?.scores.weights.macro).toBeGreaterThan(etf?.scores.weights.geopolitical ?? 1);
   });
 
   it("returns DATA INSUFFICIENT / NO_TRADE when higher-timeframe candles are missing", () => {

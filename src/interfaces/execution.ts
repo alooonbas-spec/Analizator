@@ -11,6 +11,8 @@ export interface PaperOrder {
   direction: "LONG" | "SHORT";
   quantity: number;
   scenario: TradeScenario;
+  /** Required. The broker will not invent a last price or mid. */
+  fillPrice?: number;
 }
 
 export interface PaperFill {

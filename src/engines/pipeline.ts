@@ -1,3 +1,4 @@
+import { asSnapshotValidationError } from "../errors.js";
 import { AdapterRegistry } from "../adapters/index.js";
 import { AuditTrail } from "../audit/trail.js";
 import { PRICE_STALE_MS } from "../constants.js";
@@ -38,6 +39,7 @@ import { CostEngine, ExpectedValueEngine, RiskEngine, RiskRewardEngine } from ".
 import { ScenarioAnalysisEngine, TradeScenarioEngine } from "./scenario.js";
 import { SentimentEngine } from "./sentiment.js";
 import { DynamicWeightingEngine, SignalEngine } from "./signal.js";
+import { MomentumEngine } from "./momentum.js";
 import { MultiTimeframeEngine } from "./timeframe.js";
 import { VolatilityEngine } from "./volatility.js";
 import { biasFromNet, emptyScore } from "./scoring.js";
@@ -59,6 +61,7 @@ export class UniversalAnalysisPipeline {
     private readonly extremes = new ExtremumEngine(),
     private readonly breakout = new BreakoutEngine(),
     private readonly vol = new VolatilityEngine(),
+    private readonly momentum = new MomentumEngine(),
     private readonly liquidity = new LiquidityEngine(),
     private readonly regime = new MarketRegimeEngine(),
     private readonly behavioral = new BehavioralEngine(),
@@ -81,8 +84,19 @@ export class UniversalAnalysisPipeline {
   ) {}
 
   analyze(raw: MarketSnapshot, rawOptions: AnalysisOptions = {}): AnalysisReport {
-    const snapshot = marketSnapshotSchema.parse(raw) as MarketSnapshot;
-    const options = analysisOptionsSchema.parse(rawOptions);
+    try {
+      return this.run(marketSnapshotSchema.parse(raw) as MarketSnapshot, analysisOptionsSchema.parse(rawOptions));
+    } catch (error) {
+      const invalid = asSnapshotValidationError(error);
+      if (invalid) {
+        this.logger.error("snapshot validation failed", { issues: invalid.issues.length });
+        throw invalid;
+      }
+      throw error;
+    }
+  }
+
+  private run(snapshot: MarketSnapshot, options: AnalysisOptions): AnalysisReport {
     const audit = new AuditTrail();
     const timeframes = options.timeframes ?? DEFAULT_TIMEFRAME_STACK;
     const asOf = options.asOf ?? snapshot.asOf;
@@ -169,7 +183,9 @@ export class UniversalAnalysisPipeline {
 
     const relative = this.relative.evaluate(snapshot, adapter);
     const structureScore = structureEngineScore(mtf.higher);
-    const momentumScore = momentumEngineScore(mtf.lower ?? mtf.middle ?? mtf.higher);
+    const lowerTf = timeframes.find((t) => t.role === "LOWER");
+    const momentumCandles = (lowerTf ? snapshot.candles[lowerTf.id] : undefined) ?? htfCandles;
+    const momentumScore = this.momentum.evaluate(momentumCandles);
     const volScore = volEngineScore(volatility);
 
     const byFactor = {
@@ -337,6 +353,8 @@ export class UniversalAnalysisPipeline {
         decision,
         contradictions: conflicts.contradictions,
         summaryFacts: facts,
+        higher: mtf.higher,
+        breakout,
       }),
       entry,
       costs,
@@ -398,24 +416,6 @@ function structureEngineScore(structure: ReturnType<MultiTimeframeEngine["analyz
     neutral: signed === 0 ? 80 : 20,
     net: signed * 100,
     confidence: 55,
-    assessments: [],
-    missing: [],
-    sufficiency: DataSufficiency.SUFFICIENT,
-  };
-}
-
-function momentumEngineScore(structure: ReturnType<MultiTimeframeEngine["analyze"]>["lower"]): EngineScore {
-  if (!structure) {
-    return emptyScore("momentum", ["lower-timeframe structure"]);
-  }
-  const signed = structure.trendAligned === "POSITIVE" ? 0.5 : structure.trendAligned === "NEGATIVE" ? -0.5 : 0;
-  return {
-    engine: "momentum",
-    bull: signed > 0 ? 50 : 0,
-    bear: signed < 0 ? 50 : 0,
-    neutral: signed === 0 ? 80 : 30,
-    net: signed * 100,
-    confidence: 50,
     assessments: [],
     missing: [],
     sufficiency: DataSufficiency.SUFFICIENT,

@@ -604,3 +604,114 @@ export function bondSnapshot(): MarketSnapshot {
   ];
   return snap;
 }
+
+export const spx: Instrument = instrument({
+  id: "idx-spx",
+  symbol: "SPX",
+  name: "S&P 500",
+  assetClass: AssetClass.INDEX,
+  country: "US",
+  currency: "USD",
+  quoteCurrency: "USD",
+  tickSize: 0.01,
+  spread: 0.25,
+  contractType: ContractType.CASH,
+});
+
+export const spy: Instrument = instrument({
+  id: "etf-spy",
+  symbol: "SPY",
+  name: "SPDR S&P 500 ETF",
+  assetClass: AssetClass.ETF,
+  sector: "index",
+  country: "US",
+  currency: "USD",
+  quoteCurrency: "USD",
+  exchange: "NYSE",
+  tickSize: 0.01,
+  spread: 0.01,
+  contractType: ContractType.ETF,
+});
+
+export function indexSnapshot(): MarketSnapshot {
+  const snap = baseSnapshot({ instrument: spx, startPrice: 5200, seed: 61, bullish: true });
+  snap.fundamentals = [
+    {
+      name: "earnings",
+      value: 1.08,
+      directionHint: 0.35,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: officialSource(),
+    },
+    {
+      name: "rates",
+      value: 4.2,
+      directionHint: -0.1,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: officialSource(),
+    },
+    {
+      name: "constituents",
+      value: 1,
+      directionHint: 0.2,
+      timeHorizon: TimeHorizon.SHORT,
+      source: officialSource(),
+    },
+  ];
+  snap.sentiment = [
+    {
+      name: "VIX",
+      value: 16,
+      scaleMin: 10,
+      scaleMax: 40,
+      source: officialSource(),
+    },
+  ];
+  return snap;
+}
+
+export function etfSnapshot(): MarketSnapshot {
+  const snap = baseSnapshot({ instrument: spy, startPrice: 520, seed: 71, bullish: true });
+  snap.fundamentals = [
+    {
+      name: "flows",
+      value: 1.2e9,
+      directionHint: 0.3,
+      timeHorizon: TimeHorizon.SHORT,
+      source: officialSource(),
+    },
+    {
+      name: "underlying basket",
+      value: 1,
+      directionHint: 0.25,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: officialSource(),
+    },
+    {
+      name: "premium/discount",
+      value: 0.02,
+      directionHint: 0.05,
+      timeHorizon: TimeHorizon.IMMEDIATE,
+      source: exchangeSource(),
+    },
+  ];
+  snap.liquidity = {
+    liquidityScore: 88,
+    spread: 0.01,
+    volume: 80_000_000,
+    source: exchangeSource(),
+  };
+  return snap;
+}
+
+export const FIXTURE_SNAPSHOTS = {
+  gbpnzd: forexSnapshot,
+  btcusd: cryptoSnapshot,
+  xauusd: commoditySnapshot,
+  aapl: equitySnapshot,
+  us10y: bondSnapshot,
+  spx: indexSnapshot,
+  spy: etfSnapshot,
+} as const;
+
+export type FixtureName = keyof typeof FIXTURE_SNAPSHOTS;

@@ -12,3 +12,7 @@ export * from "./data/rate-limiter.js";
 export * from "./data/quality.js";
 export * from "./data/sources.js";
 export { createEngine } from "./factory.js";
+export { SnapshotValidationError, PaperExecutionError } from "./errors.js";
+export { MemoryPaperBroker } from "./paper/memory-broker.js";
+export { RegistryCandleProvider } from "./data/registry-provider.js";
+export { SnapshotWalkForward } from "./backtest/runner.js";

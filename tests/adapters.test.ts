@@ -6,10 +6,12 @@ import {
   CommodityAdapter,
   CryptoAdapter,
   EquityAdapter,
+  ETFAdapter,
   ForexAdapter,
+  IndexAdapter,
   FactorKey,
 } from "../src/index.js";
-import { gbpnzd, btcusd, xauusd, aapl, us10y } from "./fixtures.js";
+import { gbpnzd, btcusd, xauusd, aapl, us10y, spx, spy } from "./fixtures.js";
 import type { WeightingContext } from "../src/adapters/types.js";
 
 const ctx = (assetClass: WeightingContext["assetClass"]): WeightingContext => ({
@@ -27,6 +29,8 @@ describe("AssetClassAdapter", () => {
     expect(registry.get(AssetClass.COMMODITY)).toBeInstanceOf(CommodityAdapter);
     expect(registry.get(AssetClass.EQUITY)).toBeInstanceOf(EquityAdapter);
     expect(registry.get(AssetClass.BOND)).toBeInstanceOf(BondAdapter);
+    expect(registry.get(AssetClass.INDEX)).toBeInstanceOf(IndexAdapter);
+    expect(registry.get(AssetClass.ETF)).toBeInstanceOf(ETFAdapter);
   });
 
   it("changes the fundamental and market-factor set by asset class", () => {
@@ -35,12 +39,16 @@ describe("AssetClassAdapter", () => {
     const metal = registry.get(AssetClass.COMMODITY).profile(xauusd);
     const equity = registry.get(AssetClass.EQUITY).profile(aapl);
     const bond = registry.get(AssetClass.BOND).profile(us10y);
+    const index = registry.get(AssetClass.INDEX).profile(spx);
+    const etf = registry.get(AssetClass.ETF).profile(spy);
 
     expect(fx.relevantFundamentals).toEqual(expect.arrayContaining(["central banks", "interest rates"]));
     expect(crypto.relevantFundamentals).toEqual(expect.arrayContaining(["funding", "open interest", "BTC dominance"]));
     expect(metal.relevantFundamentals).toEqual(expect.arrayContaining(["inventories", "USD", "real yields"]));
     expect(equity.relevantFundamentals).toEqual(expect.arrayContaining(["earnings", "guidance", "valuation"]));
     expect(bond.relevantFundamentals).toEqual(expect.arrayContaining(["yield curve", "term premium", "auction results"]));
+    expect(index.relevantFundamentals).toEqual(expect.arrayContaining(["constituents", "sector rotation"]));
+    expect(etf.relevantFundamentals).toEqual(expect.arrayContaining(["underlying basket", "flows"]));
 
     expect(fx.relevantFundamentals).not.toEqual(crypto.relevantFundamentals);
     expect(equity.relevantEvents).toContain("earnings");
