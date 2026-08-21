@@ -430,6 +430,22 @@ export function forexSnapshot(): MarketSnapshot {
       source: bankSource(),
     },
   ];
+  const px = snap.quote.price;
+  snap.liquidity = {
+    liquidityScore: snap.liquidity?.liquidityScore ?? 72,
+    spread: snap.instrument.spread,
+    volume: snap.liquidity?.volume,
+    source: exchangeSource(),
+    zones: [
+      { price: px * 0.985, score: 70, label: "equal lows" },
+      { price: px * 1.012, score: 68, label: "equal highs" },
+    ],
+    volumeProfile: [
+      { price: px * 0.99, volume: 1_200 },
+      { price: px, volume: 4_800 },
+      { price: px * 1.008, volume: 900 },
+    ],
+  };
   return snap;
 }
 
@@ -781,13 +797,227 @@ export function ethusdSnapshot(): MarketSnapshot {
   return snap;
 }
 
+export const usdjpy: Instrument = instrument({
+  id: "fx-usdjpy",
+  symbol: "USDJPY",
+  name: "Dollar vs Yen",
+  assetClass: AssetClass.FOREX,
+  currency: "USD",
+  quoteCurrency: "JPY",
+  baseSymbol: "USD",
+  quoteSymbol: "JPY",
+  country: "US",
+  session: "Tokyo",
+  tradingHours: {
+    timezone: "Asia/Tokyo",
+    sessions: [{ name: "Tokyo", open: "09:00", close: "15:00" }],
+  },
+  tickSize: 0.001,
+  pointValue: 1,
+  spread: 0.012,
+});
+
+export const usoil: Instrument = instrument({
+  id: "cmdty-usoil",
+  symbol: "USOIL",
+  name: "WTI Crude",
+  assetClass: AssetClass.COMMODITY,
+  sector: "energy",
+  currency: "USD",
+  quoteCurrency: "USD",
+  tickSize: 0.01,
+  spread: 0.04,
+});
+
+export const nvda: Instrument = instrument({
+  id: "eq-nvda",
+  symbol: "NVDA",
+  name: "NVIDIA Corp.",
+  assetClass: AssetClass.EQUITY,
+  sector: "semiconductors",
+  country: "US",
+  currency: "USD",
+  quoteCurrency: "USD",
+  exchange: "NASDAQ",
+  tickSize: 0.01,
+  spread: 0.02,
+  contractType: ContractType.CASH,
+});
+
+export function usdjpySnapshot(): MarketSnapshot {
+  const snap = baseSnapshot({ instrument: usdjpy, startPrice: 145, seed: 81, bullish: true });
+  snap.fundamentals = [
+    {
+      name: "interest rates",
+      value: 4.5,
+      unit: "pp differential",
+      directionHint: 0.55,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: bankSource(),
+      notes: "USD policy path still above JPY; current BoJ rate is not a sufficient USDJPY signal",
+    },
+    {
+      name: "central banks",
+      value: 1,
+      directionHint: 0.45,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: bankSource(),
+    },
+    {
+      name: "inflation",
+      value: 2.4,
+      directionHint: 0.2,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: officialSource(),
+    },
+  ];
+  snap.centralBank = [
+    {
+      institution: "Fed",
+      policyRate: 5.25,
+      expectedFutureRate: 4.75,
+      qeQtStance: "QT",
+      forwardGuidance: "restrictive; expected future path vs BoJ matters more than the spot funds rate",
+      source: bankSource(),
+    },
+    {
+      institution: "BoJ",
+      policyRate: 0.5,
+      expectedFutureRate: 0.75,
+      qeQtStance: "QE",
+      forwardGuidance: "gradual normalization, still far below Fed",
+      source: bankSource(),
+    },
+  ];
+  snap.intermarket = [
+    {
+      name: "USDJPY",
+      peer: "US10Y",
+      currentCorrelation: 0.58,
+      historicalCorrelation: 0.5,
+      timeframe: "D1",
+      stability: 0.6,
+      source: officialSource(),
+    },
+  ];
+  snap.sentiment = [
+    {
+      name: "speculative positioning",
+      value: 58,
+      scaleMin: 0,
+      scaleMax: 100,
+      source: officialSource(),
+    },
+  ];
+  return snap;
+}
+
+export function usoilSnapshot(): MarketSnapshot {
+  const snap = baseSnapshot({ instrument: usoil, startPrice: 78, seed: 91, bullish: true });
+  snap.fundamentals = [
+    {
+      name: "inventories",
+      value: -2.1,
+      unit: "mbbl surprise",
+      directionHint: 0.4,
+      timeHorizon: TimeHorizon.SHORT,
+      source: officialSource(),
+    },
+    {
+      name: "production",
+      value: 13.2,
+      directionHint: -0.1,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: officialSource(),
+    },
+    {
+      name: "USD",
+      value: 98,
+      directionHint: -0.15,
+      timeHorizon: TimeHorizon.SHORT,
+      source: officialSource(),
+    },
+  ];
+  snap.events = [
+    {
+      name: "EIA inventory",
+      category: "inventory report",
+      timestamp: new Date(AS_OF.getTime() + 2 * 86_400_000),
+      importance: 70,
+      source: officialSource(),
+    },
+  ];
+  snap.intermarket = [
+    {
+      name: "WTI",
+      peer: "USD",
+      currentCorrelation: -0.4,
+      historicalCorrelation: -0.35,
+      timeframe: "D1",
+      stability: 0.5,
+      source: officialSource(),
+    },
+  ];
+  return snap;
+}
+
+export function nvdaSnapshot(): MarketSnapshot {
+  const snap = baseSnapshot({ instrument: nvda, startPrice: 120, seed: 101, bullish: true });
+  snap.fundamentals = [
+    {
+      name: "earnings",
+      value: 2.1,
+      unit: "EPS surprise %",
+      directionHint: 0.6,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: officialSource(),
+    },
+    {
+      name: "guidance",
+      value: 1,
+      directionHint: 0.5,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: officialSource(),
+    },
+    {
+      name: "sector",
+      value: 1,
+      directionHint: 0.35,
+      timeHorizon: TimeHorizon.SHORT,
+      source: officialSource(),
+    },
+  ];
+  snap.events = [
+    {
+      name: "earnings",
+      category: "corporate",
+      timestamp: new Date(AS_OF.getTime() + 25 * 86_400_000),
+      importance: 90,
+      source: officialSource(),
+    },
+  ];
+  snap.sentiment = [
+    {
+      name: "put/call",
+      value: 0.55,
+      scaleMin: 0.3,
+      scaleMax: 1.5,
+      source: officialSource(),
+    },
+  ];
+  return snap;
+}
+
 export const FIXTURE_SNAPSHOTS = {
   gbpnzd: forexSnapshot,
   eurusd: eurusdSnapshot,
+  usdjpy: usdjpySnapshot,
   btcusd: cryptoSnapshot,
   ethusd: ethusdSnapshot,
   xauusd: commoditySnapshot,
+  usoil: usoilSnapshot,
   aapl: equitySnapshot,
+  nvda: nvdaSnapshot,
   us10y: bondSnapshot,
   spx: indexSnapshot,
   spy: etfSnapshot,

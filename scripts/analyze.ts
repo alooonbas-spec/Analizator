@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { createEngine, formatDecisionCard, formatUniverseTable, SnapshotValidationError, UniverseScanner } from "../src/index.js";
+import { createEngine, formatComparison, formatDecisionCard, formatUniverseTable, InstrumentComparer, SnapshotValidationError, UniverseScanner } from "../src/index.js";
 import { AS_OF, FIXTURE_SNAPSHOTS, type FixtureName } from "../tests/fixtures.js";
 import { marketSnapshotSchema } from "../src/schemas/index.js";
 
@@ -13,6 +13,7 @@ function usage(): string {
     "  npx tsx scripts/analyze.ts --json <fixture>",
     "  npx tsx scripts/analyze.ts --file <snapshot.json>",
     "  npx tsx scripts/analyze.ts --universe",
+    "  npx tsx scripts/analyze.ts --compare <fixture> <fixture>",
     "",
     `Fixtures: ${Object.keys(FIXTURE_SNAPSHOTS).join(", ")}`,
     "",
@@ -59,6 +60,27 @@ try {
       { asOf: AS_OF },
     );
     process.stdout.write(`${formatUniverseTable(rows)}\n`);
+  } else if (args[0] === "--compare") {
+    const leftName = args[1];
+    const rightName = args[2];
+    if (!leftName || !rightName) {
+      process.stderr.write(`--compare requires two fixture names\n${usage()}\n`);
+      process.exitCode = 1;
+    } else {
+      const leftFactory = FIXTURE_SNAPSHOTS[leftName as FixtureName];
+      const rightFactory = FIXTURE_SNAPSHOTS[rightName as FixtureName];
+      if (!leftFactory || !rightFactory) {
+        process.stderr.write(`unknown fixture\n${usage()}\n`);
+        process.exitCode = 1;
+      } else {
+        const comparer = new InstrumentComparer();
+        const result = comparer.compare(
+          engine.analyze(leftFactory(), { asOf: AS_OF }),
+          engine.analyze(rightFactory(), { asOf: AS_OF }),
+        );
+        process.stdout.write(`${formatComparison(result)}\n`);
+      }
+    }
   } else if (args[0] === "--file") {
     const path = args[1];
     if (!path) {

@@ -321,6 +321,7 @@ export class UniversalAnalysisPipeline {
       `breakout ${breakout.classification}`,
     ];
 
+    const liquidityLevels = this.liquidity.keyPrices(snapshot);
     const report: AnalysisReport = {
       instrument: snapshot.instrument,
       profile,
@@ -337,9 +338,10 @@ export class UniversalAnalysisPipeline {
       eventRisk: eventRisk.risk,
       volatility,
       liquidityScore: this.liquidity.scoreValue(snapshot),
+      liquidityLevels,
       multiTimeframe: mtf.byTf,
       keyExtremes,
-      keyLevels: [...(mtf.higher?.support ?? []), ...(mtf.higher?.resistance ?? [])],
+      keyLevels: [...liquidityLevels, ...(mtf.higher?.support ?? []), ...(mtf.higher?.resistance ?? [])],
       breakout,
       behavioral,
       primaryScenario: primary,

@@ -30,6 +30,7 @@ export function formatDecisionCard(report: AnalysisReport): string {
       .map((e) => e.price)
       .join(", ") || "n/a"}`,
     `KEY LEVELS: ${report.keyLevels.slice(0, 8).join(", ") || "n/a"}`,
+    `LIQUIDITY LEVELS: ${report.liquidityLevels.slice(0, 8).join(", ") || "n/a (not supplied)"}`,
     "",
     `PRIMARY SCENARIO: ${report.primaryScenario.direction}`,
     `ALTERNATIVE: ${report.alternativeScenario.reasoningSummary}`,
@@ -39,6 +40,11 @@ export function formatDecisionCard(report: AnalysisReport): string {
     `TARGETS: ${report.targets.join(", ") || "n/a"}`,
     `RISK/REWARD: ${report.riskReward ?? "n/a"}`,
     `CONFIDENCE: ${report.confidence.toFixed(0)}/100`,
+    "",
+    ...entryLines(report),
+    ...costLines(report),
+    `SIZE: ${report.risk.positionSize === undefined ? "n/a" : report.risk.positionSize.toFixed(4)}`,
+    `DATA: ${report.sufficiency}${report.dataQuality.some((q) => q.stale) ? " STALE" : ""}`,
     "",
     `DOMINANT FACTORS: ${report.dominantFactors.join(", ") || "n/a"}`,
     `CONFLICTING FACTORS: ${report.conflictingFactors.join(", ") || "n/a"}`,
@@ -73,5 +79,31 @@ function whyLines(report: AnalysisReport): string[] {
     `MARKET IMPACT: ${last.marketImpact}`,
     `TECHNICAL: ${last.technicalConfirmation}`,
     `SCENARIO: ${last.tradeScenario}`,
+  ];
+}
+
+function yn(value: boolean): string {
+  return value ? "yes" : "no";
+}
+
+function entryLines(report: AnalysisReport): string[] {
+  const e = report.entry;
+  return [
+    `ENTRY GATES: context=${yn(e.context)} structure=${yn(e.structure)} setup=${yn(e.setup)} trigger=${yn(e.trigger)} risk=${yn(e.risk)}`,
+  ];
+}
+
+function costLines(report: AnalysisReport): string[] {
+  const parts = Object.entries(report.costs.components).map(([name, value]) => `${name}=${value}`);
+  const missing: string[] = [];
+  if (report.costs.components.funding === undefined) {
+    missing.push("funding");
+  }
+  if (report.costs.components.swap === undefined) {
+    missing.push("swap");
+  }
+  return [
+    `COSTS: ${parts.join(" ")}${report.costs.veto ? ` VETO ${report.costs.vetoReason}` : ""}`,
+    missing.length > 0 ? `  not supplied (not invented): ${missing.join(", ")}` : "  signed carry (funding/swap) included as supplied",
   ];
 }

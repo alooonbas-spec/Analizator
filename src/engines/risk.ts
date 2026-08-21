@@ -128,22 +128,29 @@ export class CostEngine {
       commission: c.commission,
       slippage: c.slippage,
     };
-    if (c.funding) {
-      components.funding = c.funding;
-    }
-    if (c.swap) {
-      components.swap = c.swap;
-    }
-    if (c.borrowCost) {
+    let friction = c.spread + c.commission + c.slippage;
+    if (c.borrowCost !== undefined) {
       components.borrowCost = c.borrowCost;
+      friction += c.borrowCost;
     }
-    if (c.exchangeFees) {
+    if (c.exchangeFees !== undefined) {
       components.exchangeFees = c.exchangeFees;
+      friction += c.exchangeFees;
     }
-    if (c.financingCost) {
+    if (c.financingCost !== undefined) {
       components.financingCost = c.financingCost;
+      friction += c.financingCost;
     }
-    const totalAbsolute = Object.values(components).reduce((s, v) => s + Math.abs(v), 0);
+    let carry = 0;
+    if (c.funding !== undefined) {
+      components.funding = c.funding;
+      carry += c.funding;
+    }
+    if (c.swap !== undefined) {
+      components.swap = c.swap;
+      carry += c.swap;
+    }
+    const totalAbsolute = friction + carry;
     const risk = input.levels ? Math.abs(input.levels.entry - input.levels.stop) : undefined;
     const totalAsR = risk && risk > 0 ? totalAbsolute / risk : undefined;
     const atr = input.volatility.atr;

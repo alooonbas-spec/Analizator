@@ -213,6 +213,7 @@ export interface AnalysisReport {
   eventRisk: number;
   volatility: VolatilitySnapshot;
   liquidityScore?: number;
+  liquidityLevels: number[];
   multiTimeframe: Record<string, StructureSnapshot>;
   keyExtremes: Extremum[];
   keyLevels: number[];

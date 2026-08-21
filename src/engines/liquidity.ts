@@ -19,6 +19,16 @@ export class LiquidityEngine {
     }
     if (liq.volumeProfile === undefined) {
       notes.push("volume profile not supplied — not invented");
+    } else {
+      const hvn = highestVolumeNode(liq.volumeProfile);
+      if (hvn) {
+        notes.push(`HVN at ${hvn.price} from supplied volume profile`);
+      }
+    }
+    if (liq.zones === undefined || liq.zones.length === 0) {
+      notes.push("liquidity zones not supplied — not invented");
+    } else {
+      notes.push(`liquidity zones supplied: ${liq.zones.map((z) => z.label).join(", ")}`);
     }
     const score = liq.liquidityScore;
     const spread = liq.spread ?? snapshot.costs.spread;
@@ -50,4 +60,38 @@ export class LiquidityEngine {
   scoreValue(snapshot: MarketSnapshot): number | undefined {
     return snapshot.liquidity?.liquidityScore ?? snapshot.instrument.liquidity;
   }
+
+  /**
+   * Prices taken only from caller-supplied zones / volume profile.
+   * Empty when those series are missing — the engine does not infer pools.
+   */
+  keyPrices(snapshot: MarketSnapshot): number[] {
+    const prices: number[] = [];
+    for (const zone of snapshot.liquidity?.zones ?? []) {
+      prices.push(zone.price);
+    }
+    const hvn = highestVolumeNode(snapshot.liquidity?.volumeProfile);
+    if (hvn) {
+      prices.push(hvn.price);
+    }
+    return prices;
+  }
+}
+
+function highestVolumeNode(
+  profile: ReadonlyArray<{ price: number; volume: number }> | undefined,
+): { price: number; volume: number } | undefined {
+  if (!profile || profile.length === 0) {
+    return undefined;
+  }
+  let best = profile[0];
+  if (!best) {
+    return undefined;
+  }
+  for (const bin of profile) {
+    if (bin.volume > best.volume) {
+      best = bin;
+    }
+  }
+  return best;
 }

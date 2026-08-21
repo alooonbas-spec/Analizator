@@ -93,12 +93,17 @@ npm run analyze -- gbpnzd
 npm run analyze -- --json btcusd
 npm run analyze -- --file path/to/snapshot.json
 npm run analyze -- --universe
+npm run analyze -- --compare gbpnzd usdjpy
 npx tsx scripts/demo.ts
 ```
 
 `--universe` runs the same engine over the bundled fixtures and prints a review table (actionable rows first, then confidence). It is not a forecast ranking.
 
+`--compare` places two fixture reports side by side. Higher agreement is review order, not a pair-trade signal, and no correlation is inferred.
+
 In-session status is computed only when `tradingHours` are supplied. A session name such as `London` is a label, not a clock.
+
+`ScenarioMonitor.recheck(previousReport, laterSnapshot)` tests a prior invalidation against a caller-supplied later price. It does not fetch a live quote.
 
 ## Paper trading and walk-forward
 
