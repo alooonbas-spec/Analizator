@@ -1,0 +1,606 @@
+import {
+  AssetClass,
+  ContractType,
+  SourceRank,
+  TimeHorizon,
+  type Instrument,
+  type MarketSnapshot,
+  type Candle,
+  type DataSourceRef,
+} from "../src/index.js";
+
+export const AS_OF = new Date("2026-08-21T14:00:00.000Z");
+
+export function exchangeSource(timestamp = AS_OF): DataSourceRef {
+  return {
+    source: "TEST_EXCHANGE",
+    rank: SourceRank.EXCHANGE,
+    timestamp,
+    reliability: 0.95,
+    coverage: 1,
+  };
+}
+
+export function officialSource(timestamp = AS_OF): DataSourceRef {
+  return {
+    source: "TEST_OFFICIAL",
+    rank: SourceRank.OFFICIAL_PRIMARY,
+    timestamp,
+    reliability: 0.98,
+    coverage: 0.9,
+  };
+}
+
+export function bankSource(timestamp = AS_OF): DataSourceRef {
+  return {
+    source: "TEST_CENTRAL_BANK",
+    rank: SourceRank.CENTRAL_BANK,
+    timestamp,
+    reliability: 0.99,
+    coverage: 1,
+  };
+}
+
+function mulberry32(seed: number): () => number {
+  let t = seed >>> 0;
+  return () => {
+    t += 0x6d2b79f5;
+    let x = t;
+    x = Math.imul(x ^ (x >>> 15), x | 1);
+    x ^= x + Math.imul(x ^ (x >>> 7), x | 61);
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function generateCandles(input: {
+  timeframe: string;
+  start: number;
+  bars: number;
+  intervalMs: number;
+  endTime: Date;
+  drift: number;
+  noise: number;
+  seed: number;
+  volume?: number;
+  pullbackBars?: number;
+}): Candle[] {
+  const rng = mulberry32(input.seed);
+  const candles: Candle[] = [];
+  let price = input.start;
+  const startTime = new Date(input.endTime.getTime() - input.bars * input.intervalMs);
+  for (let i = 0; i < input.bars; i += 1) {
+    const cycle = i % 10;
+    const inWavePullback = cycle >= 7;
+    const inTailPullback = input.pullbackBars !== undefined && i >= input.bars - input.pullbackBars;
+    const drift = inTailPullback || inWavePullback ? -Math.abs(input.drift) * 0.7 : input.drift;
+    const shock = (rng() - 0.5) * 2 * input.noise * price;
+    const open = price;
+    const close = Math.max(0.0001, open * (1 + drift) + shock);
+    const high = Math.max(open, close) * (1 + rng() * input.noise);
+    const low = Math.min(open, close) * (1 - rng() * input.noise);
+    const openTime = new Date(startTime.getTime() + i * input.intervalMs);
+    const closeTime = new Date(openTime.getTime() + input.intervalMs);
+    candles.push({
+      timeframe: input.timeframe,
+      openTime,
+      closeTime,
+      open,
+      high,
+      low,
+      close,
+      volume: input.volume,
+      source: exchangeSource(closeTime),
+    });
+    price = close;
+  }
+  return candles;
+}
+
+export function stackCandles(start: number, seed: number, end = AS_OF, pullbackOnH4 = false): Record<string, Candle[]> {
+  return {
+    D1: generateCandles({
+      timeframe: "D1",
+      start,
+      bars: 80,
+      intervalMs: 86_400_000,
+      endTime: end,
+      drift: 0.004,
+      noise: 0.0015,
+      seed,
+      volume: 10_000,
+    }),
+    H4: generateCandles({
+      timeframe: "H4",
+      start,
+      bars: 80,
+      intervalMs: 14_400_000,
+      endTime: end,
+      drift: 0.0012,
+      noise: 0.0008,
+      seed: seed + 1,
+      volume: 2_000,
+      pullbackBars: pullbackOnH4 ? 8 : undefined,
+    }),
+    H1: generateCandles({
+      timeframe: "H1",
+      start,
+      bars: 80,
+      intervalMs: 3_600_000,
+      endTime: end,
+      drift: 0.0005,
+      noise: 0.0004,
+      seed: seed + 2,
+      volume: 800,
+    }),
+    M15: generateCandles({
+      timeframe: "M15",
+      start,
+      bars: 80,
+      intervalMs: 900_000,
+      endTime: end,
+      drift: 0.0002,
+      noise: 0.0002,
+      seed: seed + 3,
+      volume: 300,
+    }),
+    M5: generateCandles({
+      timeframe: "M5",
+      start,
+      bars: 80,
+      intervalMs: 300_000,
+      endTime: end,
+      drift: 0.0001,
+      noise: 0.00015,
+      seed: seed + 4,
+      volume: 120,
+    }),
+    M1: generateCandles({
+      timeframe: "M1",
+      start,
+      bars: 80,
+      intervalMs: 60_000,
+      endTime: end,
+      drift: 0.00005,
+      noise: 0.00008,
+      seed: seed + 5,
+      volume: 40,
+    }),
+  };
+}
+
+export function instrument(partial: Partial<Instrument> & Pick<Instrument, "id" | "symbol" | "name" | "assetClass">): Instrument {
+  return {
+    currency: "USD",
+    quoteCurrency: "USD",
+    contractType: ContractType.SPOT,
+    tickSize: 0.0001,
+    pointValue: 1,
+    lotSize: 1,
+    commission: 0.00001,
+    spread: 0.00008,
+    liquidity: 80,
+    ...partial,
+  };
+}
+
+export function baseSnapshot(input: {
+  instrument: Instrument;
+  startPrice: number;
+  seed: number;
+  bullish: boolean;
+}): MarketSnapshot {
+  const candles = stackCandles(input.startPrice, input.seed, AS_OF, true);
+  const htfLast = candles.D1?.[candles.D1.length - 1];
+  const last = htfLast ?? candles.M1?.[candles.M1.length - 1];
+  const price = last?.close ?? input.startPrice;
+  const sign = input.bullish ? 1 : -1;
+  return {
+    asOf: AS_OF,
+    instrument: input.instrument,
+    quote: {
+      price,
+      bid: price - input.instrument.spread / 2,
+      ask: price + input.instrument.spread / 2,
+      timestamp: AS_OF,
+      source: exchangeSource(),
+    },
+    candles,
+    fundamentals: [],
+    macro: [],
+    geopolitics: [],
+    intermarket: [],
+    sentiment: [],
+    relativeValue: [
+      {
+        pair: input.instrument.symbol,
+        kind: "RELATIVE_STRENGTH",
+        value: 0.4 * sign,
+        source: officialSource(),
+      },
+    ],
+    events: [],
+    costs: {
+      spread: input.instrument.spread,
+      commission: input.instrument.commission,
+      slippage: input.instrument.spread * 0.25,
+      currency: input.instrument.quoteCurrency,
+    },
+    account: {
+      equity: 100_000,
+      currency: input.instrument.quoteCurrency,
+      riskPerTrade: 0.01,
+    },
+    liquidity: {
+      liquidityScore: 72,
+      spread: input.instrument.spread,
+      volume: 50_000,
+      source: exchangeSource(),
+    },
+  };
+}
+
+export const gbpnzd: Instrument = instrument({
+  id: "fx-gbpnzd",
+  symbol: "GBPNZD",
+  name: "Pound vs Kiwi",
+  assetClass: AssetClass.FOREX,
+  currency: "GBP",
+  quoteCurrency: "NZD",
+  baseSymbol: "GBP",
+  quoteSymbol: "NZD",
+  country: "GB",
+  session: "London",
+  tickSize: 0.0001,
+  pointValue: 1,
+  spread: 0.00012,
+});
+
+export const btcusd: Instrument = instrument({
+  id: "crypto-btcusd",
+  symbol: "BTCUSD",
+  name: "Bitcoin",
+  assetClass: AssetClass.CRYPTO,
+  currency: "BTC",
+  quoteCurrency: "USD",
+  venue: "crypto-exchange",
+  tickSize: 0.01,
+  spread: 8,
+});
+
+export const xauusd: Instrument = instrument({
+  id: "cmdty-xauusd",
+  symbol: "XAUUSD",
+  name: "Spot Gold",
+  assetClass: AssetClass.COMMODITY,
+  sector: "metals",
+  currency: "XAU",
+  quoteCurrency: "USD",
+  tickSize: 0.01,
+  spread: 0.15,
+});
+
+export const aapl: Instrument = instrument({
+  id: "eq-aapl",
+  symbol: "AAPL",
+  name: "Apple Inc.",
+  assetClass: AssetClass.EQUITY,
+  sector: "technology",
+  country: "US",
+  currency: "USD",
+  quoteCurrency: "USD",
+  exchange: "NASDAQ",
+  tickSize: 0.01,
+  spread: 0.01,
+  contractType: ContractType.CASH,
+});
+
+export const us10y: Instrument = instrument({
+  id: "bond-us10y",
+  symbol: "US10Y",
+  name: "US 10 Year Yield",
+  assetClass: AssetClass.BOND,
+  country: "US",
+  currency: "USD",
+  quoteCurrency: "USD",
+  tickSize: 0.001,
+  spread: 0.005,
+  contractType: ContractType.CASH,
+});
+
+export function forexSnapshot(): MarketSnapshot {
+  const snap = baseSnapshot({ instrument: gbpnzd, startPrice: 2.1, seed: 11, bullish: true });
+  snap.fundamentals = [
+    {
+      name: "interest rates",
+      value: 0.85,
+      unit: "pp differential",
+      directionHint: 0.7,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: bankSource(),
+      notes: "GBP policy path above NZD",
+    },
+    {
+      name: "central banks",
+      value: 1,
+      directionHint: 0.6,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: bankSource(),
+    },
+    {
+      name: "inflation",
+      value: 0.3,
+      directionHint: 0.35,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: officialSource(),
+    },
+  ];
+  snap.macro = [
+    {
+      name: "UK CPI",
+      actual: 3.1,
+      forecast: 2.8,
+      previous: 2.9,
+      importance: 80,
+      direction: 0.4,
+      marketExpectation: "sticky services inflation",
+      expectedPersistence: 0.6,
+      timestamp: new Date(AS_OF.getTime() - 2 * 86_400_000),
+      source: officialSource(new Date(AS_OF.getTime() - 2 * 86_400_000)),
+    },
+  ];
+  snap.centralBank = [
+    {
+      institution: "BoE",
+      policyRate: 4.75,
+      expectedFutureRate: 4.9,
+      qeQtStance: "QT",
+      forwardGuidance: "restrictive for longer relative to RBNZ",
+      source: bankSource(),
+    },
+    {
+      institution: "RBNZ",
+      policyRate: 4.25,
+      expectedFutureRate: 3.75,
+      qeQtStance: "NEUTRAL",
+      forwardGuidance: "easing bias",
+      source: bankSource(),
+    },
+  ];
+  snap.intermarket = [
+    {
+      name: "GBP",
+      peer: "rate differentials",
+      currentCorrelation: 0.55,
+      historicalCorrelation: 0.48,
+      timeframe: "D1",
+      stability: 0.7,
+      source: officialSource(),
+    },
+  ];
+  snap.sentiment = [
+    {
+      name: "speculative positioning",
+      value: 62,
+      scaleMin: 0,
+      scaleMax: 100,
+      source: officialSource(),
+    },
+  ];
+  snap.events = [
+    {
+      name: "RBNZ speech",
+      category: "central bank",
+      timestamp: new Date(AS_OF.getTime() + 5 * 86_400_000),
+      importance: 60,
+      source: bankSource(),
+    },
+  ];
+  return snap;
+}
+
+export function cryptoSnapshot(): MarketSnapshot {
+  const snap = baseSnapshot({ instrument: btcusd, startPrice: 60_000, seed: 21, bullish: true });
+  snap.fundamentals = [
+    {
+      name: "stablecoin liquidity",
+      value: 1.2e11,
+      directionHint: 0.45,
+      timeHorizon: TimeHorizon.SHORT,
+      source: exchangeSource(),
+    },
+    {
+      name: "BTC dominance",
+      value: 54,
+      directionHint: 0.2,
+      timeHorizon: TimeHorizon.SHORT,
+      source: exchangeSource(),
+    },
+    {
+      name: "funding",
+      value: 0.01,
+      directionHint: -0.15,
+      timeHorizon: TimeHorizon.IMMEDIATE,
+      source: exchangeSource(),
+    },
+  ];
+  snap.sentiment = [
+    {
+      name: "funding",
+      value: 0.01,
+      scaleMin: -0.1,
+      scaleMax: 0.1,
+      source: exchangeSource(),
+    },
+    {
+      name: "ETF flows",
+      value: 80,
+      scaleMin: -100,
+      scaleMax: 100,
+      source: officialSource(),
+    },
+  ];
+  snap.liquidity = {
+    liquidityScore: 78,
+    openInterest: 12_000,
+    volume: 1_500_000,
+    spread: 8,
+    source: exchangeSource(),
+  };
+  snap.costs = { ...snap.costs, funding: 0.01, exchangeFees: 4 };
+  return snap;
+}
+
+export function commoditySnapshot(): MarketSnapshot {
+  const snap = baseSnapshot({ instrument: xauusd, startPrice: 2400, seed: 31, bullish: true });
+  snap.fundamentals = [
+    {
+      name: "real yields",
+      value: 1.6,
+      directionHint: 0.5,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: officialSource(),
+      notes: "falling real yields support gold via opportunity-cost channel",
+    },
+    {
+      name: "USD",
+      value: 98,
+      directionHint: 0.35,
+      timeHorizon: TimeHorizon.SHORT,
+      source: officialSource(),
+    },
+    {
+      name: "inventories",
+      value: 0,
+      directionHint: 0.1,
+      timeHorizon: TimeHorizon.SHORT,
+      source: officialSource(),
+    },
+  ];
+  snap.geopolitics = [
+    {
+      name: "shipping disruption",
+      mechanism: "safe-haven bid into bullion via risk-off capital flow, not a mechanical BUY rule",
+      affectedCountries: ["US"],
+      affectedIndustries: ["metals"],
+      affectedCurrencies: ["USD"],
+      affectedCommodities: ["XAU"],
+      affectedCompanies: [],
+      riskSentimentImpact: 0.3,
+      capitalFlowImpact: 0.4,
+      importance: 55,
+      timestamp: AS_OF,
+      source: officialSource(),
+    },
+  ];
+  snap.intermarket = [
+    {
+      name: "XAU",
+      peer: "USD",
+      currentCorrelation: -0.62,
+      historicalCorrelation: -0.5,
+      timeframe: "D1",
+      stability: 0.65,
+      source: officialSource(),
+    },
+  ];
+  return snap;
+}
+
+export function equitySnapshot(): MarketSnapshot {
+  const snap = baseSnapshot({ instrument: aapl, startPrice: 190, seed: 41, bullish: true });
+  snap.fundamentals = [
+    {
+      name: "earnings",
+      value: 1.65,
+      unit: "EPS surprise %",
+      directionHint: 0.55,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: officialSource(),
+    },
+    {
+      name: "guidance",
+      value: 1,
+      directionHint: 0.4,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: officialSource(),
+    },
+    {
+      name: "valuation",
+      value: 28,
+      directionHint: -0.1,
+      timeHorizon: TimeHorizon.LONG,
+      source: officialSource(),
+    },
+  ];
+  snap.events = [
+    {
+      name: "earnings",
+      category: "corporate",
+      timestamp: new Date(AS_OF.getTime() + 20 * 86_400_000),
+      importance: 90,
+      source: officialSource(),
+    },
+  ];
+  snap.sentiment = [
+    {
+      name: "put/call",
+      value: 0.7,
+      scaleMin: 0.3,
+      scaleMax: 1.5,
+      source: officialSource(),
+    },
+  ];
+  return snap;
+}
+
+export function bondSnapshot(): MarketSnapshot {
+  const snap = baseSnapshot({ instrument: us10y, startPrice: 4.2, seed: 51, bullish: false });
+  snap.fundamentals = [
+    {
+      name: "inflation",
+      value: 2.6,
+      directionHint: -0.4,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: officialSource(),
+      notes: "disinflation reduces term premium pressure on yields (price up / yield down depending on quoting)",
+    },
+    {
+      name: "growth",
+      value: 1.4,
+      directionHint: -0.25,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: officialSource(),
+    },
+    {
+      name: "central bank",
+      value: 5.25,
+      directionHint: -0.3,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: bankSource(),
+    },
+  ];
+  snap.centralBank = [
+    {
+      institution: "Fed",
+      policyRate: 5.25,
+      expectedFutureRate: 4.5,
+      qeQtStance: "QT",
+      forwardGuidance: "cuts priced; current funds rate is not a sufficient signal",
+      source: bankSource(),
+    },
+  ];
+  snap.macro = [
+    {
+      name: "CPI",
+      actual: 2.5,
+      forecast: 2.6,
+      previous: 2.7,
+      importance: 90,
+      direction: -0.3,
+      expectedPersistence: 0.5,
+      timestamp: new Date(AS_OF.getTime() - 86_400_000),
+      source: officialSource(new Date(AS_OF.getTime() - 86_400_000)),
+    },
+  ];
+  return snap;
+}

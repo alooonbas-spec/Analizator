@@ -1,1 +1,86 @@
-# Analizator
+# Universal Market Reasoning Engine
+
+Decision-support library for multi-asset markets (FOREX, CRYPTO, COMMODITY, EQUITY, BOND, INDEX, ETF, and other liquid instruments).
+
+This is **not** a signal indicator. It does not claim that price will move a certain way, that a trade is guaranteed, or that confidence is a probability of profit.
+
+The core question sequence is:
+
+1. What is happening?
+2. Why is it happening?
+3. Which asset or factor is stronger?
+4. What regime are we in?
+5. Where is liquidity?
+6. What does the higher timeframe say?
+7. What does the lower timeframe say?
+8. What event can invalidate the scenario?
+9. Is there a statistical edge after costs and risk?
+10. Trade / wait / no trade.
+
+## Install
+
+```bash
+npm install
+npm test
+npm run build
+```
+
+## Usage
+
+```ts
+import { createEngine, formatDecisionCard } from "universal-market-engine";
+
+const engine = createEngine();
+const report = engine.analyze(snapshot);
+console.log(formatDecisionCard(report));
+```
+
+`snapshot` is a typed `MarketSnapshot`. The engine never invents prices, news, volume, open interest, or probabilities. Missing series are reported as `DATA INSUFFICIENT` or as `missing` fields on the responsible engine.
+
+Allowed stance values: `STRONG_LONG`, `LONG`, `NEUTRAL`, `SHORT`, `STRONG_SHORT`, `NO_TRADE`.
+
+Actionable decisions: `LONG`, `SHORT`, or `NO_TRADE`.
+
+A directional stance is not an entry. Entry requires **context + structure + setup + trigger + risk**.
+
+## Architecture
+
+```
+AssetClassAdapter (Forex, Crypto, Commodity, Equity, Bond, Index, ETF, Other)
+        │
+        ▼
+UniversalAnalysisPipeline   ← single decision core
+        │
+        ├── Fundamental / Macro / Central Bank
+        ├── Relative Value / Intermarket / Geopolitical
+        ├── Sentiment / Event risk / Catalysts
+        ├── Multi-timeframe structure / Extremes / Breakout
+        ├── Volatility / Liquidity / Regime / Behavioral models
+        ├── Dynamic weights → Signal score
+        ├── Contradiction / Cost / Risk / Expected value
+        └── Explanation + trade scenario (or NO_TRADE)
+```
+
+Adapters change **which drivers, events, intermarket links, sentiment series, and weights** apply. They do not fork the decision engine.
+
+Timeframes are a caller-supplied stack (default `D1 → H4 → H1 → M15 → M5 → M1`) with roles:
+
+- higher → market context
+- middle → structure
+- lower → execution
+
+## Safety
+
+- Correlation is not causation.
+- A historical pattern is not a guaranteed future result.
+- News direction is not price direction.
+- A technical breakout is not guaranteed continuation.
+- A fundamental bias is not an immediate entry.
+- Social media is sentiment only, never a fact source.
+- Adaptive weight updates require a statistically sufficient sample and are not applied after one trade or one headline.
+
+## Demo
+
+```bash
+npx tsx scripts/demo.ts
+```
