@@ -189,4 +189,16 @@ export interface MarketSnapshot {
   costs: TransactionCostSchedule;
   account?: AccountState;
   historicalStats?: HistoricalTradeStats;
+  impliedVolatility?: { value: number; source: DataSourceRef };
+  orderFlow?: OrderFlowObservation;
+}
+
+export interface OrderFlowObservation {
+  delta?: number;
+  cumulativeDelta?: number;
+  bidVolume?: number;
+  askVolume?: number;
+  imbalance?: number;
+  source: DataSourceRef;
+  notes?: string;
 }

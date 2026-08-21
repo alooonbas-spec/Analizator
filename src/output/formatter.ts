@@ -44,7 +44,11 @@ export function formatDecisionCard(report: AnalysisReport): string {
     ...entryLines(report),
     ...costLines(report),
     `SIZE: ${report.risk.positionSize === undefined ? "n/a" : report.risk.positionSize.toFixed(4)}`,
+    `KELLY: ${report.risk.kellyFraction === undefined ? "n/a" : report.risk.kellyFraction.toFixed(3)}`,
     `DATA: ${report.sufficiency}${report.dataQuality.some((q) => q.stale) ? " STALE" : ""}`,
+    `ORDER FLOW: ${report.orderFlow.alignment}`,
+    ...gapLines(report),
+    ...waitLines(report),
     "",
     `DOMINANT FACTORS: ${report.dominantFactors.join(", ") || "n/a"}`,
     `CONFLICTING FACTORS: ${report.conflictingFactors.join(", ") || "n/a"}`,
@@ -106,4 +110,17 @@ function costLines(report: AnalysisReport): string[] {
     `COSTS: ${parts.join(" ")}${report.costs.veto ? ` VETO ${report.costs.vetoReason}` : ""}`,
     missing.length > 0 ? `  not supplied (not invented): ${missing.join(", ")}` : "  signed carry (funding/swap) included as supplied",
   ];
+}
+
+function gapLines(report: AnalysisReport): string[] {
+  const critical = report.completeness.critical.map((g) => g.field).join(", ") || "none";
+  const optional = report.completeness.optional.map((g) => g.field).join(", ") || "none";
+  return [`GAPS: critical=${critical}`, `  optional (not invented): ${optional}`];
+}
+
+function waitLines(report: AnalysisReport): string[] {
+  if (report.waitConditions.length === 0) {
+    return ["WAIT: none — recheck invalidation and new information; this is not set-and-forget"];
+  }
+  return ["WAIT:", ...report.waitConditions.map((w) => `  ${w.gate}: ${w.needed}`)];
 }

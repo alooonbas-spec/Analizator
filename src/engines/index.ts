@@ -24,5 +24,8 @@ export { SessionEngine } from "./session.js";
 export { MultiTimeframeEngine } from "./timeframe.js";
 export { PostTradeEngine, PerformanceEngine } from "./performance.js";
 export { ModelValidationEngine, AdaptiveLearningEngine } from "./validation.js";
+export { DataCompletenessEngine, formatCompleteness } from "./completeness.js";
+export { WaitConditionEngine } from "./wait.js";
+export { OrderFlowEngine } from "./order-flow.js";
 export type { ClosedTrade, PerformanceSlice } from "./performance.js";
 export type { ValidationReport, ValidationFlags } from "./validation.js";

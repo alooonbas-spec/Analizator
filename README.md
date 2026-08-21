@@ -94,6 +94,7 @@ npm run analyze -- --json btcusd
 npm run analyze -- --file path/to/snapshot.json
 npm run analyze -- --universe
 npm run analyze -- --compare gbpnzd usdjpy
+npm run analyze -- --audit gbpnzd
 npx tsx scripts/demo.ts
 ```
 
@@ -101,9 +102,15 @@ npx tsx scripts/demo.ts
 
 `--compare` places two fixture reports side by side. Higher agreement is review order, not a pair-trade signal, and no correlation is inferred.
 
+`--audit` lists critical and optional data gaps. Missing optional series are omitted, not filled.
+
+`--template` prints the fixture snapshot as JSON so callers can see the required shape. It is still synthetic fixture data, not a live quote.
+
 In-session status is computed only when `tradingHours` are supplied. A session name such as `London` is a label, not a clock.
 
 `ScenarioMonitor.recheck(previousReport, laterSnapshot)` tests a prior invalidation against a caller-supplied later price. It does not fetch a live quote.
+
+`WaitConditionEngine` restates failed entry gates when the decision is `NO_TRADE`. Order flow is a confirmation overlay: missing tape is not invented, and opposed tape is not a veto by itself.
 
 ## Paper trading and walk-forward
 

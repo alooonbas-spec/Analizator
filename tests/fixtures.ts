@@ -498,6 +498,12 @@ export function cryptoSnapshot(): MarketSnapshot {
     source: exchangeSource(),
   };
   snap.costs = { ...snap.costs, funding: 0.01, exchangeFees: 4 };
+  snap.orderFlow = {
+    imbalance: 0.22,
+    delta: 120,
+    source: exchangeSource(),
+    notes: "synthetic tape fields for tests — not a live book",
+  };
   return snap;
 }
 

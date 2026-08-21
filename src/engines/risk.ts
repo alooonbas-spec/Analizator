@@ -4,11 +4,12 @@ import {
   EXCESSIVE_SPREAD_ATR_FRACTION,
   MIN_EXPECTED_VALUE_R,
   MIN_RISK_REWARD,
+  MIN_VALIDATION_SAMPLE,
   STRUCTURAL_STOP_ATR_BUFFER,
 } from "../constants.js";
 import { TradeDecision } from "../types/enums.js";
 import type { CostBreakdown, RiskPlan, StructureSnapshot, VolatilitySnapshot } from "../types/analysis.js";
-import type { AccountState, MarketSnapshot, TransactionCostSchedule } from "../types/market.js";
+import type { AccountState, HistoricalTradeStats, MarketSnapshot, TransactionCostSchedule } from "../types/market.js";
 import type { Instrument } from "../types/instrument.js";
 
 export interface ScenarioLevels {
@@ -76,6 +77,7 @@ export class RiskEngine {
     account?: AccountState;
     levels?: ScenarioLevels;
     costs: TransactionCostSchedule;
+    stats?: HistoricalTradeStats;
   }): RiskPlan {
     const notes: string[] = [];
     if (!input.account) {
@@ -101,6 +103,12 @@ export class RiskEngine {
     const expectedLoss = riskAmount;
     const expectedReward =
       input.levels.riskReward !== undefined ? riskAmount * input.levels.riskReward : undefined;
+    const kelly = kellyFraction(input.stats);
+    if (kelly === undefined) {
+      notes.push("Kelly fraction not computed — historical R sample missing or below the validation floor");
+    } else {
+      notes.push("Kelly is a sizing identity from the supplied sample, not a forecast that the sample will repeat");
+    }
     return {
       equity: input.account.equity,
       riskFraction,
@@ -110,9 +118,28 @@ export class RiskEngine {
       expectedLoss,
       expectedReward,
       tickValue,
+      kellyFraction: kelly,
       notes,
     };
   }
+}
+
+function kellyFraction(stats: HistoricalTradeStats | undefined): number | undefined {
+  if (!stats || stats.sampleSize < MIN_VALIDATION_SAMPLE) {
+    return undefined;
+  }
+  if (stats.winRate === undefined || stats.averageWinR === undefined || stats.averageLossR === undefined) {
+    return undefined;
+  }
+  const payoff = Math.abs(stats.averageWinR) / Math.abs(stats.averageLossR);
+  if (!(payoff > 0) || !Number.isFinite(payoff)) {
+    return undefined;
+  }
+  const raw = stats.winRate - (1 - stats.winRate) / payoff;
+  if (!Number.isFinite(raw)) {
+    return undefined;
+  }
+  return Math.max(0, Math.min(1, raw));
 }
 
 export class CostEngine {

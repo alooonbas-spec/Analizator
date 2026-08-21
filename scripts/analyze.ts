@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
-import { createEngine, formatComparison, formatDecisionCard, formatUniverseTable, InstrumentComparer, SnapshotValidationError, UniverseScanner } from "../src/index.js";
+import { createEngine, formatComparison, formatCompleteness, formatDecisionCard, formatUniverseTable, InstrumentComparer, SnapshotValidationError, UniverseScanner } from "../src/index.js";
 import { AS_OF, FIXTURE_SNAPSHOTS, type FixtureName } from "../tests/fixtures.js";
 import { marketSnapshotSchema } from "../src/schemas/index.js";
 
@@ -14,6 +14,8 @@ function usage(): string {
     "  npx tsx scripts/analyze.ts --file <snapshot.json>",
     "  npx tsx scripts/analyze.ts --universe",
     "  npx tsx scripts/analyze.ts --compare <fixture> <fixture>",
+    "  npx tsx scripts/analyze.ts --audit <fixture>",
+    "  npx tsx scripts/analyze.ts --template <fixture>",
     "",
     `Fixtures: ${Object.keys(FIXTURE_SNAPSHOTS).join(", ")}`,
     "",
@@ -80,6 +82,25 @@ try {
         );
         process.stdout.write(`${formatComparison(result)}\n`);
       }
+    }
+  } else if (args[0] === "--audit") {
+    const name = args[1];
+    const factory = name ? FIXTURE_SNAPSHOTS[name as FixtureName] : undefined;
+    if (!factory) {
+      process.stderr.write(`--audit requires a fixture name\n${usage()}\n`);
+      process.exitCode = 1;
+    } else {
+      const report = engine.analyze(factory(), { asOf: AS_OF });
+      process.stdout.write(`${formatCompleteness(report.completeness)}\nWAIT: ${report.waitConditions.length === 0 ? "none" : report.waitConditions.map((w) => w.gate).join(", ")}\n`);
+    }
+  } else if (args[0] === "--template") {
+    const name = args[1];
+    const factory = name ? FIXTURE_SNAPSHOTS[name as FixtureName] : undefined;
+    if (!factory) {
+      process.stderr.write(`--template requires a fixture name\n${usage()}\n`);
+      process.exitCode = 1;
+    } else {
+      process.stdout.write(`${JSON.stringify(factory(), dateReplacer, 2)}\n`);
     }
   } else if (args[0] === "--file") {
     const path = args[1];

@@ -188,12 +188,36 @@ export interface RiskPlan {
   expectedLoss?: number;
   expectedReward?: number;
   tickValue?: number;
+  kellyFraction?: number;
   notes: string[];
 }
 
 export interface SessionSnapshot {
   name: string;
   inSession?: boolean;
+  notes: string[];
+}
+
+export interface DataGap {
+  field: string;
+  severity: "critical" | "optional";
+  note: string;
+}
+
+export interface CompletenessReport {
+  critical: DataGap[];
+  optional: DataGap[];
+  notes: string[];
+}
+
+export interface WaitCondition {
+  gate: string;
+  needed: string;
+}
+
+export interface OrderFlowReading {
+  alignment: "POSITIVE" | "NEGATIVE" | "NEUTRAL" | "MISSING" | "INSUFFICIENT";
+  signed?: number;
   notes: string[];
 }
 
@@ -244,6 +268,9 @@ export interface AnalysisReport {
   timeframes: readonly TimeframeSpec[];
   relativeValue: RelativeValueKind;
   session: SessionSnapshot;
+  completeness: CompletenessReport;
+  waitConditions: WaitCondition[];
+  orderFlow: OrderFlowReading;
   auditId: string;
   disclaimer: string;
 }

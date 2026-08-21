@@ -33,6 +33,9 @@ import { IntermarketEngine } from "./intermarket.js";
 import { LiquidityEngine } from "./liquidity.js";
 import { CentralBankEngine, MacroEngine } from "./macro.js";
 import { NoTradeEngine } from "./no-trade.js";
+import { OrderFlowEngine } from "./order-flow.js";
+import { DataCompletenessEngine } from "./completeness.js";
+import { WaitConditionEngine } from "./wait.js";
 import { MarketRegimeEngine } from "./regime.js";
 import { RelativeValueEngine } from "./relative-value.js";
 import { CostEngine, ExpectedValueEngine, RiskEngine, RiskRewardEngine } from "./risk.js";
@@ -83,6 +86,9 @@ export class UniversalAnalysisPipeline {
     private readonly scenarios = new TradeScenarioEngine(),
     private readonly narratives = new ScenarioAnalysisEngine(),
     private readonly explanation = new ExplanationEngine(),
+    private readonly completeness = new DataCompletenessEngine(),
+    private readonly orderFlow = new OrderFlowEngine(),
+    private readonly wait = new WaitConditionEngine(),
   ) {}
 
   analyze(raw: MarketSnapshot, rawOptions: AnalysisOptions = {}): AnalysisReport {
@@ -156,7 +162,9 @@ export class UniversalAnalysisPipeline {
 
     const mtf = this.mtf.analyze(snapshot, timeframes);
     const htfMs = htf?.milliseconds ?? 86_400_000;
-    const volatility = this.vol.evaluate(htfCandles, htfMs);
+    const volatility = this.vol.evaluate(htfCandles, htfMs, snapshot.impliedVolatility?.value);
+    const completeness = this.completeness.audit(snapshot, adapter, htf?.id);
+    const orderFlow = this.orderFlow.evaluate(snapshot);
     const breakout = this.breakout.classify(htfCandles, mtf.higher);
     const marketRegime = this.regime.classify({
       higher: mtf.higher,
@@ -239,7 +247,13 @@ export class UniversalAnalysisPipeline {
     });
     const historicalEv = this.ev.value(snapshot.historicalStats);
     const costs = this.cost.evaluate({ snapshot, levels, volatility, historicalEvR: historicalEv });
-    const riskPlan = this.risk.plan({ instrument: snapshot.instrument, account: snapshot.account, levels, costs: snapshot.costs });
+    const riskPlan = this.risk.plan({
+      instrument: snapshot.instrument,
+      account: snapshot.account,
+      levels,
+      costs: snapshot.costs,
+      stats: snapshot.historicalStats,
+    });
     const entry = this.entry.checklist({
       stance: combined.stance,
       regime: marketRegime,
@@ -321,6 +335,14 @@ export class UniversalAnalysisPipeline {
       `breakout ${breakout.classification}`,
     ];
 
+    const waitConditions = this.wait.conditions({
+      decision,
+      stance: combined.stance,
+      entry,
+      reasons: noTradeReasons,
+      orderFlow,
+      completeness,
+    });
     const liquidityLevels = this.liquidity.keyPrices(snapshot);
     const report: AnalysisReport = {
       instrument: snapshot.instrument,
@@ -377,6 +399,9 @@ export class UniversalAnalysisPipeline {
       timeframes,
       relativeValue: relative.kind,
       session,
+      completeness,
+      waitConditions,
+      orderFlow,
       auditId: audit.trailId,
       disclaimer: ANALYSIS_DISCLAIMER,
     };

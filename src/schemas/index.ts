@@ -224,6 +224,21 @@ export const historicalTradeStatsSchema = z.object({
   expectancyR: finiteNumber.optional(),
 });
 
+export const impliedVolatilitySchema = z.object({
+  value: nonNegative,
+  source: dataSourceRefSchema,
+});
+
+export const orderFlowObservationSchema = z.object({
+  delta: finiteNumber.optional(),
+  cumulativeDelta: finiteNumber.optional(),
+  bidVolume: nonNegative.optional(),
+  askVolume: nonNegative.optional(),
+  imbalance: finiteNumber.min(-1).max(1).optional(),
+  source: dataSourceRefSchema,
+  notes: z.string().optional(),
+});
+
 export const marketSnapshotSchema = z.object({
   asOf: z.coerce.date(),
   instrument: instrumentSchema,
@@ -241,6 +256,8 @@ export const marketSnapshotSchema = z.object({
   costs: transactionCostScheduleSchema,
   account: accountStateSchema.optional(),
   historicalStats: historicalTradeStatsSchema.optional(),
+  impliedVolatility: impliedVolatilitySchema.optional(),
+  orderFlow: orderFlowObservationSchema.optional(),
 });
 
 export const timeframeSpecSchema = z.object({
