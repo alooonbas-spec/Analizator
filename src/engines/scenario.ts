@@ -59,8 +59,6 @@ export class ScenarioAnalysisEngine {
     contradictions: Contradiction[];
     decision: TradeDecision;
   }): NarrativeScenario[] {
-    const hasProb = false;
-    void hasProb;
     const base: NarrativeScenario = {
       kind: ScenarioKind.BASE,
       trigger: "current evidence stack holds and no blocking event prints",
