@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CentralBankEngine, MarketStructureEngine, AdaptiveLearningEngine, ExpectedValueEngine, FactorKey, RiskRewardEngine, MomentumEngine, SignalEngine, DataSufficiency } from "../src/index.js";
+import { CentralBankEngine, MarketStructureEngine, AdaptiveLearningEngine, ExpectedValueEngine, FactorKey, NoTradeEngine, RiskRewardEngine, MomentumEngine, SignalEngine, DataSufficiency } from "../src/index.js";
 import { candleSchema } from "../src/schemas/index.js";
 import { generateCandles, bankSource, AS_OF, bondSnapshot, exchangeSource } from "./fixtures.js";
 import { MIN_WEIGHT_UPDATE_SAMPLE } from "../src/constants.js";
@@ -133,6 +133,44 @@ describe("RiskRewardEngine", () => {
     });
     expect(levels?.stop).toBeDefined();
     expect(levels!.stop!).toBeLessThan(100);
+  });
+});
+
+describe("NoTradeEngine", () => {
+  const baseInput = {
+    stale: false,
+    regime: "TREND_UP" as const,
+    liquidityScore: 80,
+    volatilityBucket: "NORMAL" as const,
+    eventBlocking: false,
+    contradictions: [],
+    entry: { context: true, structure: true, setup: true, trigger: true, risk: true, notes: [] },
+    costs: { totalAbsolute: 0, components: {}, veto: false },
+    dataMissing: [] as string[],
+    directionalStance: true,
+  };
+
+  it("flags DATA INSUFFICIENT only when sufficiency is actually INSUFFICIENT", () => {
+    const insufficient = new NoTradeEngine().reasons({
+      ...baseInput,
+      sufficiency: DataSufficiency.INSUFFICIENT,
+      dataMissing: ["higher-timeframe candles"],
+    });
+    expect(insufficient.some((r) => r.detail.includes("DATA INSUFFICIENT"))).toBe(true);
+  });
+
+  it("does not flag DATA INSUFFICIENT for a PARTIAL read even if optional fields are missing", () => {
+    const partial = new NoTradeEngine().reasons({
+      ...baseInput,
+      sufficiency: DataSufficiency.PARTIAL,
+      dataMissing: ["orderFlow"],
+    });
+    expect(partial.some((r) => r.detail.includes("DATA INSUFFICIENT"))).toBe(false);
+  });
+
+  it("returns no reasons when every gate passes", () => {
+    const clean = new NoTradeEngine().reasons({ ...baseInput, sufficiency: DataSufficiency.SUFFICIENT });
+    expect(clean).toHaveLength(0);
   });
 });
 
