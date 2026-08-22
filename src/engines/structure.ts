@@ -173,7 +173,7 @@ export class ExtremumEngine {
         liquidityScore: Math.min(100, touches * 15 + (swing.volume ? 20 : 0)),
         broken,
         retested,
-        label: swing.kind === SwingKind.HIGH ? "local" : "local",
+        label: "local",
       };
     });
     const highs = extremes.filter((e) => swings.find((s) => s.price === e.price && s.kind === SwingKind.HIGH));
