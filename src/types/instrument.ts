@@ -81,4 +81,11 @@ export interface AnalysisOptions {
   allowPartialData?: boolean;
   halt?: boolean;
   haltReason?: string;
+  /**
+   * Instrument id the caller believes it fetched (e.g. what it asked a
+   * MarketDataProvider for). If supplied and it does not match
+   * snapshot.instrument.id, analyze() throws MarketDataIntegrityError
+   * instead of silently analyzing the wrong instrument's data.
+   */
+  expectedInstrumentId?: string;
 }

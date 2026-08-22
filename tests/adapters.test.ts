@@ -9,9 +9,10 @@ import {
   ETFAdapter,
   ForexAdapter,
   IndexAdapter,
+  OtherAdapter,
   FactorKey,
 } from "../src/index.js";
-import { gbpnzd, btcusd, xauusd, aapl, us10y, spx, spy } from "./fixtures.js";
+import { gbpnzd, btcusd, xauusd, aapl, us10y, spx, spy, instrument } from "./fixtures.js";
 import type { WeightingContext } from "../src/adapters/types.js";
 
 const ctx = (assetClass: WeightingContext["assetClass"]): WeightingContext => ({
@@ -31,6 +32,7 @@ describe("AssetClassAdapter", () => {
     expect(registry.get(AssetClass.BOND)).toBeInstanceOf(BondAdapter);
     expect(registry.get(AssetClass.INDEX)).toBeInstanceOf(IndexAdapter);
     expect(registry.get(AssetClass.ETF)).toBeInstanceOf(ETFAdapter);
+    expect(registry.get(AssetClass.OTHER)).toBeInstanceOf(OtherAdapter);
   });
 
   it("changes the fundamental and market-factor set by asset class", () => {
@@ -81,5 +83,21 @@ describe("AssetClassAdapter", () => {
     expect(registry.get(AssetClass.CRYPTO).relativeValueFrame(btcusd).description).toMatch(/BTC/);
     expect(registry.get(AssetClass.EQUITY).relativeValueFrame(aapl).legs).toContain("technology");
     expect(registry.get(AssetClass.BOND).relativeValueFrame(us10y).description).toMatch(/alternative yield/);
+  });
+
+  it("falls back to a data-driven profile for OTHER instead of inventing asset-specific drivers", () => {
+    const other = instrument({
+      id: "other-xyz",
+      symbol: "XYZ",
+      name: "Uncatalogued instrument",
+      assetClass: AssetClass.OTHER,
+    });
+    const adapter = registry.get(AssetClass.OTHER);
+    const profile = adapter.profile(other);
+    const weights = adapter.defaultWeights(ctx(AssetClass.OTHER));
+
+    expect(adapter.relativeValueFrame(other).legs).toContain("XYZ");
+    expect(profile.assetClass).toBe(AssetClass.OTHER);
+    expect(Object.values(weights).reduce((s, v) => s + v, 0)).toBeCloseTo(1, 8);
   });
 });

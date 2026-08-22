@@ -1,8 +1,9 @@
-import { asSnapshotValidationError } from "../errors.js";
+import { asSnapshotValidationError, MarketDataIntegrityError } from "../errors.js";
 import { AdapterRegistry } from "../adapters/index.js";
 import { AuditTrail } from "../audit/trail.js";
 import { PRICE_STALE_MS } from "../constants.js";
 import { TtlCache } from "../data/cache.js";
+import { assertSnapshotIntegrity } from "../data/integrity.js";
 import { priceFreshness } from "../data/quality.js";
 import { TokenBucketLimiter } from "../data/rate-limiter.js";
 import { MemoryLogger, type Logger } from "../logging/logger.js";
@@ -101,6 +102,9 @@ export class UniversalAnalysisPipeline {
         this.logger.error("snapshot validation failed", { issues: invalid.issues.length });
         throw invalid;
       }
+      if (error instanceof MarketDataIntegrityError) {
+        this.logger.error("market data integrity check failed", { message: error.message, ...error.detail });
+      }
       throw error;
     }
   }
@@ -109,6 +113,7 @@ export class UniversalAnalysisPipeline {
     const audit = new AuditTrail();
     const timeframes = options.timeframes ?? DEFAULT_TIMEFRAME_STACK;
     const asOf = options.asOf ?? snapshot.asOf;
+    assertSnapshotIntegrity(snapshot, asOf, options.expectedInstrumentId);
     const session = this.session.classify(asOf, snapshot.instrument);
     audit.record("IDENTIFY_SESSION", { name: session.name, inSession: session.inSession ?? "unknown" });
 
@@ -357,6 +362,8 @@ export class UniversalAnalysisPipeline {
       assetClass: snapshot.instrument.assetClass,
       currentPrice: snapshot.quote.price,
       asOf,
+      dataMode: snapshot.dataMode,
+      dataSource: snapshot.quote.source.source,
       sufficiency,
       marketRegime,
       fundamentalBias: biasFromNet(fundamental.net),

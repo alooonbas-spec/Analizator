@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { CentralBankEngine, MarketStructureEngine, AdaptiveLearningEngine, FactorKey, RiskRewardEngine, MomentumEngine, SignalEngine, DataSufficiency } from "../src/index.js";
+import { CentralBankEngine, MarketStructureEngine, AdaptiveLearningEngine, ExpectedValueEngine, FactorKey, ModelValidationEngine, NoTradeEngine, PerformanceEngine, RiskRewardEngine, MomentumEngine, SignalEngine, DataSufficiency } from "../src/index.js";
+import type { ClosedTrade } from "../src/index.js";
 import { candleSchema } from "../src/schemas/index.js";
 import { generateCandles, bankSource, AS_OF, bondSnapshot, exchangeSource } from "./fixtures.js";
-import { MIN_WEIGHT_UPDATE_SAMPLE } from "../src/constants.js";
+import { MIN_VALIDATION_SAMPLE, MIN_WEIGHT_UPDATE_SAMPLE } from "../src/constants.js";
 
 describe("CentralBankEngine", () => {
   it("uses expected future policy versus current policy, not the spot rate alone", () => {
@@ -133,6 +134,191 @@ describe("RiskRewardEngine", () => {
     });
     expect(levels?.stop).toBeDefined();
     expect(levels!.stop!).toBeLessThan(100);
+  });
+});
+
+function closedTrades(n: number): ClosedTrade[] {
+  return Array.from({ length: n }, (_, i) => ({
+    id: String(i),
+    instrument: "EURUSD",
+    assetClass: "FOREX",
+    timeframe: "H1",
+    strategy: "SWING",
+    regime: "TREND_UP",
+    confidence: 60,
+    direction: "LONG",
+    entry: 1.1,
+    stop: 1.09,
+    exit: 1.11,
+    pnl: 100,
+    r: 1,
+    mae: 0.2,
+    mfe: 1,
+    durationMs: 1000,
+    slippage: 0,
+    commission: 0,
+    reasonForEntry: "test",
+    reasonForExit: "target",
+    ruleViolations: [],
+    openedAt: AS_OF,
+    closedAt: AS_OF,
+  }));
+}
+
+function tradeWithR(r: number, closedAt = AS_OF): ClosedTrade {
+  return {
+    id: `r-${r}-${closedAt.getTime()}`,
+    instrument: "EURUSD",
+    assetClass: "FOREX",
+    timeframe: "H1",
+    strategy: "SWING",
+    regime: "TREND_UP",
+    confidence: 60,
+    direction: "LONG",
+    entry: 1.1,
+    stop: 1.09,
+    exit: 1.1 + r * 0.01,
+    pnl: r * 100,
+    r,
+    mae: 0.2,
+    mfe: Math.max(r, 0.2),
+    durationMs: 1000,
+    slippage: 0,
+    commission: 0,
+    reasonForEntry: "test",
+    reasonForExit: r > 0 ? "target" : "stop",
+    ruleViolations: [],
+    openedAt: AS_OF,
+    closedAt,
+  };
+}
+
+describe("PerformanceEngine", () => {
+  it("averages the two middle values for an even-sized R sample", () => {
+    const slice = new PerformanceEngine().summarize([tradeWithR(-1), tradeWithR(1), tradeWithR(2), tradeWithR(4)]);
+    expect(slice.medianR).toBeCloseTo(1.5, 10);
+  });
+
+  it("returns the middle value for an odd-sized R sample", () => {
+    const slice = new PerformanceEngine().summarize([tradeWithR(-1), tradeWithR(3), tradeWithR(9)]);
+    expect(slice.medianR).toBe(3);
+  });
+
+  it("computes win rate, expectancy, and profit factor from closed R", () => {
+    const slice = new PerformanceEngine().summarize([tradeWithR(2), tradeWithR(-1), tradeWithR(-1)]);
+    expect(slice.winRate).toBeCloseTo(1 / 3, 10);
+    expect(slice.expectancy).toBeCloseTo(0, 10);
+    expect(slice.profitFactor).toBeCloseTo(1, 10);
+  });
+
+  it("tracks max drawdown from a prior peak along the closed-trade equity curve, ordered by close time", () => {
+    const day = (n: number) => new Date(AS_OF.getTime() + n * 86_400_000);
+    const slice = new PerformanceEngine().summarize([
+      tradeWithR(-1, day(2)),
+      tradeWithR(3, day(0)),
+      tradeWithR(-1, day(1)),
+    ]);
+    expect(slice.maxDrawdown).toBeCloseTo(-2, 10);
+  });
+});
+
+describe("ModelValidationEngine", () => {
+  it("passes a strategy with a sufficient out-of-sample size, no bias flags, and no fragile drawdown", () => {
+    const report = new ModelValidationEngine().validate({
+      inSample: closedTrades(200),
+      outOfSample: closedTrades(MIN_VALIDATION_SAMPLE),
+    });
+    expect(report.passed).toBe(true);
+  });
+
+  it("does not pass a strategy flagged with a regime-fragile drawdown even with a sufficient sample", () => {
+    const report = new ModelValidationEngine().validate({
+      inSample: closedTrades(200),
+      outOfSample: closedTrades(MIN_VALIDATION_SAMPLE),
+      maxDrawdownR: -9,
+    });
+    expect(report.passed).toBe(false);
+    expect(report.reasons.some((r) => r.includes("regime-fragile"))).toBe(true);
+  });
+
+  it("does not pass a strategy with look-ahead bias flagged", () => {
+    const report = new ModelValidationEngine().validate({
+      inSample: closedTrades(200),
+      outOfSample: closedTrades(MIN_VALIDATION_SAMPLE),
+      flags: { lookAheadBias: true },
+    });
+    expect(report.passed).toBe(false);
+  });
+
+  it("does not pass an undersized out-of-sample set", () => {
+    const report = new ModelValidationEngine().validate({
+      inSample: closedTrades(200),
+      outOfSample: closedTrades(MIN_VALIDATION_SAMPLE - 1),
+    });
+    expect(report.passed).toBe(false);
+  });
+});
+
+describe("NoTradeEngine", () => {
+  const baseInput = {
+    stale: false,
+    regime: "TREND_UP" as const,
+    liquidityScore: 80,
+    volatilityBucket: "NORMAL" as const,
+    eventBlocking: false,
+    contradictions: [],
+    entry: { context: true, structure: true, setup: true, trigger: true, risk: true, notes: [] },
+    costs: { totalAbsolute: 0, components: {}, veto: false },
+    dataMissing: [] as string[],
+    directionalStance: true,
+  };
+
+  it("flags DATA INSUFFICIENT only when sufficiency is actually INSUFFICIENT", () => {
+    const insufficient = new NoTradeEngine().reasons({
+      ...baseInput,
+      sufficiency: DataSufficiency.INSUFFICIENT,
+      dataMissing: ["higher-timeframe candles"],
+    });
+    expect(insufficient.some((r) => r.detail.includes("DATA INSUFFICIENT"))).toBe(true);
+  });
+
+  it("does not flag DATA INSUFFICIENT for a PARTIAL read even if optional fields are missing", () => {
+    const partial = new NoTradeEngine().reasons({
+      ...baseInput,
+      sufficiency: DataSufficiency.PARTIAL,
+      dataMissing: ["orderFlow"],
+    });
+    expect(partial.some((r) => r.detail.includes("DATA INSUFFICIENT"))).toBe(false);
+  });
+
+  it("returns no reasons when every gate passes", () => {
+    const clean = new NoTradeEngine().reasons({ ...baseInput, sufficiency: DataSufficiency.SUFFICIENT });
+    expect(clean).toHaveLength(0);
+  });
+});
+
+describe("ExpectedValueEngine", () => {
+  it("subtracts supplied costs from a below-floor sample, not just from a validated one", () => {
+    const belowFloor = new ExpectedValueEngine().value({ sampleSize: 10, expectancyR: 0.5 }, 0.2);
+    expect(belowFloor).toBeCloseTo(0.3, 10);
+  });
+
+  it("returns the raw expectancy for a below-floor sample when no cost is supplied", () => {
+    const belowFloor = new ExpectedValueEngine().value({ sampleSize: 10, expectancyR: 0.5 });
+    expect(belowFloor).toBe(0.5);
+  });
+
+  it("returns undefined rather than inventing an expectancy when none is supplied", () => {
+    expect(new ExpectedValueEngine().value(undefined)).toBeUndefined();
+    expect(new ExpectedValueEngine().value({ sampleSize: 10 })).toBeUndefined();
+  });
+
+  it("derives expectancy from win rate and average R once the sample clears the floor", () => {
+    const derived = new ExpectedValueEngine().value(
+      { sampleSize: 40, winRate: 0.5, averageWinR: 2, averageLossR: -1 },
+      0.1,
+    );
+    expect(derived).toBeCloseTo(0.5 * 2 - 0.5 * 1 - 0.1, 10);
   });
 });
 

@@ -168,52 +168,6 @@ export function slope(values: readonly number[]): number | undefined {
   return (n * sumXY - sumX * sumY) / den;
 }
 
-export function directionFromSigned(value: number, deadzone = 0.05): "POSITIVE" | "NEGATIVE" | "NEUTRAL" {
-  if (value > deadzone) {
-    return "POSITIVE";
-  }
-  if (value < -deadzone) {
-    return "NEGATIVE";
-  }
-  return "NEUTRAL";
-}
-
-export function signedToBullBear(value: number, importance = 100): { bull: number; bear: number; neutral: number } {
-  const mag = clamp(Math.abs(value) * importance);
-  if (value > 0.05) {
-    return { bull: mag, bear: 0, neutral: clamp(100 - mag) };
-  }
-  if (value < -0.05) {
-    return { bull: 0, bear: mag, neutral: clamp(100 - mag) };
-  }
-  return { bull: 0, bear: 0, neutral: 100 };
-}
-
-export function combineScores(
-  parts: ReadonlyArray<{ bull: number; bear: number; neutral: number; weight: number }>,
-): { bull: number; bear: number; neutral: number; net: number } {
-  let bull = 0;
-  let bear = 0;
-  let neutral = 0;
-  let weight = 0;
-  for (const part of parts) {
-    if (part.weight <= 0) {
-      continue;
-    }
-    bull += part.bull * part.weight;
-    bear += part.bear * part.weight;
-    neutral += part.neutral * part.weight;
-    weight += part.weight;
-  }
-  if (weight === 0) {
-    return { bull: 0, bear: 0, neutral: 100, net: 0 };
-  }
-  const b = bull / weight;
-  const s = bear / weight;
-  const n = neutral / weight;
-  return { bull: b, bear: s, neutral: n, net: b - s };
-}
-
 export function periodsPerYearFromMs(barMs: number): number {
   const yearMs = 365.25 * 24 * 60 * 60 * 1000;
   return yearMs / barMs;

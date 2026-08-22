@@ -205,7 +205,10 @@ export class CostEngine {
 export class ExpectedValueEngine {
   value(stats: MarketSnapshot["historicalStats"], costR?: number): number | undefined {
     if (!stats || stats.sampleSize < 30) {
-      return stats?.expectancyR;
+      if (stats?.expectancyR === undefined) {
+        return undefined;
+      }
+      return costR !== undefined ? stats.expectancyR - costR : stats.expectancyR;
     }
     if (stats.expectancyR !== undefined) {
       return costR !== undefined ? stats.expectancyR - costR : stats.expectancyR;

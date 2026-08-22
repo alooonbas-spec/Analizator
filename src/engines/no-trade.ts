@@ -18,13 +18,11 @@ export class NoTradeEngine {
     directionalStance: boolean;
   }): NoTradeReason[] {
     const reasons: NoTradeReason[] = [];
-    if (input.sufficiency === DataSufficiency.INSUFFICIENT || input.dataMissing.length > 0 && input.sufficiency !== DataSufficiency.SUFFICIENT) {
-      if (input.sufficiency === DataSufficiency.INSUFFICIENT) {
-        reasons.push({
-          code: NoTradeReasonCode.INSUFFICIENT_DATA,
-          detail: `DATA INSUFFICIENT: ${input.dataMissing.join(", ") || "critical fields"}`,
-        });
-      }
+    if (input.sufficiency === DataSufficiency.INSUFFICIENT) {
+      reasons.push({
+        code: NoTradeReasonCode.INSUFFICIENT_DATA,
+        detail: `DATA INSUFFICIENT: ${input.dataMissing.join(", ") || "critical fields"}`,
+      });
     }
     if (input.stale) {
       reasons.push({ code: NoTradeReasonCode.STALE_DATA, detail: "price or critical source is stale" });
