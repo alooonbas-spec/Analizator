@@ -31,20 +31,44 @@ export function assertSnapshotIntegrity(snapshot: MarketSnapshot, asOf: Date, ex
 
   const entries = Object.entries(snapshot.candles);
   for (const [declaredTimeframe, series] of entries) {
-    checkTimeframeLabels(snapshot, declaredTimeframe, series);
-    checkChronology(snapshot, declaredTimeframe, series);
-    checkNotFromTheFuture(snapshot, declaredTimeframe, series, asOf);
+    assertCandleSeriesIntegrity(snapshot.instrument.symbol, snapshot.instrument.id, declaredTimeframe, series, asOf);
   }
   checkNoAliasedSeries(snapshot, entries);
 }
 
-function checkTimeframeLabels(snapshot: MarketSnapshot, declaredTimeframe: string, series: readonly Candle[]): void {
+/**
+ * Per-series checks reusable outside a full MarketSnapshot: a
+ * MarketDataProvider.fetchCandles() implementation returns exactly this
+ * shape (one series for one requested timeframe), so this is the same
+ * guard a provider boundary can run before a bad series ever reaches a
+ * snapshot. `label` is a human-readable instrument label (symbol or id)
+ * for the error message; `receivedInstrumentId` is what goes in the
+ * structured error detail.
+ */
+export function assertCandleSeriesIntegrity(
+  label: string,
+  receivedInstrumentId: string,
+  declaredTimeframe: string,
+  series: readonly Candle[],
+  asOf: Date,
+): void {
+  checkTimeframeLabels(label, receivedInstrumentId, declaredTimeframe, series);
+  checkChronology(label, receivedInstrumentId, declaredTimeframe, series);
+  checkNotFromTheFuture(label, receivedInstrumentId, declaredTimeframe, series, asOf);
+}
+
+function checkTimeframeLabels(
+  label: string,
+  receivedInstrumentId: string,
+  declaredTimeframe: string,
+  series: readonly Candle[],
+): void {
   const mislabeled = series.find((c) => c.timeframe !== declaredTimeframe);
   if (mislabeled) {
     throw new MarketDataIntegrityError(
-      `candle series filed under '${declaredTimeframe}' on ${snapshot.instrument.symbol} contains a bar labeled '${mislabeled.timeframe}' — a lower timeframe cannot be passed as a higher one just because the object shape matches`,
+      `candle series filed under '${declaredTimeframe}' on ${label} contains a bar labeled '${mislabeled.timeframe}' — a lower timeframe cannot be passed as a higher one just because the object shape matches`,
       {
-        receivedInstrumentId: snapshot.instrument.id,
+        receivedInstrumentId,
         timeframe: declaredTimeframe,
         source: mislabeled.source.source,
         timestamp: mislabeled.closeTime.toISOString(),
@@ -53,7 +77,12 @@ function checkTimeframeLabels(snapshot: MarketSnapshot, declaredTimeframe: strin
   }
 }
 
-function checkChronology(snapshot: MarketSnapshot, timeframe: string, series: readonly Candle[]): void {
+function checkChronology(
+  label: string,
+  receivedInstrumentId: string,
+  timeframe: string,
+  series: readonly Candle[],
+): void {
   for (let i = 1; i < series.length; i += 1) {
     const prev = series[i - 1];
     const curr = series[i];
@@ -62,9 +91,9 @@ function checkChronology(snapshot: MarketSnapshot, timeframe: string, series: re
     }
     if (curr.closeTime.getTime() <= prev.closeTime.getTime()) {
       throw new MarketDataIntegrityError(
-        `${snapshot.instrument.symbol} ${timeframe} candles are not strictly chronological (or contain a duplicate timestamp) at index ${i}`,
+        `${label} ${timeframe} candles are not strictly chronological (or contain a duplicate timestamp) at index ${i}`,
         {
-          receivedInstrumentId: snapshot.instrument.id,
+          receivedInstrumentId,
           timeframe,
           source: curr.source.source,
           timestamp: curr.closeTime.toISOString(),
@@ -75,7 +104,8 @@ function checkChronology(snapshot: MarketSnapshot, timeframe: string, series: re
 }
 
 function checkNotFromTheFuture(
-  snapshot: MarketSnapshot,
+  label: string,
+  receivedInstrumentId: string,
   timeframe: string,
   series: readonly Candle[],
   asOf: Date,
@@ -83,9 +113,9 @@ function checkNotFromTheFuture(
   const future = series.find((c) => c.closeTime.getTime() > asOf.getTime());
   if (future) {
     throw new MarketDataIntegrityError(
-      `${snapshot.instrument.symbol} ${timeframe} candle closes at ${future.closeTime.toISOString()}, after asOf ${asOf.toISOString()} — future bars are not knowable at analysis time`,
+      `${label} ${timeframe} candle closes at ${future.closeTime.toISOString()}, after asOf ${asOf.toISOString()} — future bars are not knowable at analysis time`,
       {
-        receivedInstrumentId: snapshot.instrument.id,
+        receivedInstrumentId,
         timeframe,
         source: future.source.source,
         timestamp: future.closeTime.toISOString(),
