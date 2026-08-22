@@ -1,4 +1,4 @@
-import type { SourceRank, TimeHorizon } from "./enums.js";
+import type { DataMode, SourceRank, TimeHorizon } from "./enums.js";
 import type { Instrument } from "./instrument.js";
 
 export interface DataSourceRef {
@@ -175,6 +175,12 @@ export interface HistoricalTradeStats {
 export interface MarketSnapshot {
   asOf: Date;
   instrument: Instrument;
+  /**
+   * Provenance of this whole snapshot (REAL/DEMO/MOCK/SYNTHETIC). Optional
+   * for backward compatibility, but a caller presenting output to a human
+   * should always set it — analysis never guesses whether data is live.
+   */
+  dataMode?: DataMode;
   quote: PriceQuote;
   candles: Record<string, Candle[]>;
   fundamentals: FundamentalObservation[];

@@ -131,6 +131,22 @@ export const DataSufficiency = {
 } as const;
 export type DataSufficiency = (typeof DataSufficiency)[keyof typeof DataSufficiency];
 
+/**
+ * Provenance of a whole snapshot. Declared by whatever built it (a fixture,
+ * a future live provider) — the engine never infers this from price shape.
+ * REAL: a live/broker/exchange feed. DEMO: synthetic data explicitly built
+ * for demonstration (this repo's fixtures). MOCK: hand-authored stand-in
+ * data for a specific test case. SYNTHETIC: programmatically generated,
+ * not tied to a demonstration narrative (e.g. property-based test input).
+ */
+export const DataMode = {
+  REAL: "REAL",
+  DEMO: "DEMO",
+  MOCK: "MOCK",
+  SYNTHETIC: "SYNTHETIC",
+} as const;
+export type DataMode = (typeof DataMode)[keyof typeof DataMode];
+
 export const RelativeValueKind = {
   RELATIVE_STRENGTH: "RELATIVE_STRENGTH",
   RELATIVE_WEAKNESS: "RELATIVE_WEAKNESS",

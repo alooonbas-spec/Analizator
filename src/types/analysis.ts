@@ -2,6 +2,7 @@ import type {
   BehavioralModelId,
   BiasDirection,
   BreakoutClass,
+  DataMode,
   DataSufficiency,
   FactorKey,
   MarketRegime,
@@ -227,6 +228,10 @@ export interface AnalysisReport {
   assetClass: Instrument["assetClass"];
   currentPrice: number;
   asOf: Date;
+  /** Provenance of the snapshot this report was computed from. Undefined means the caller did not declare it. */
+  dataMode?: DataMode;
+  /** Label of the price source (DataSourceRef.source) the quote came from. */
+  dataSource: string;
   sufficiency: DataSufficiency;
   marketRegime: MarketRegime;
   fundamentalBias: BiasDirection;

@@ -3,6 +3,7 @@ import {
   AssetClass,
   BiasDirection,
   ContractType,
+  DataMode,
   FactorTier,
   SourceRank,
   Stance,
@@ -242,6 +243,7 @@ export const orderFlowObservationSchema = z.object({
 export const marketSnapshotSchema = z.object({
   asOf: z.coerce.date(),
   instrument: instrumentSchema,
+  dataMode: z.nativeEnum(DataMode).optional(),
   quote: priceQuoteSchema,
   candles: z.record(z.string(), z.array(candleSchema)),
   fundamentals: z.array(fundamentalObservationSchema),
@@ -273,6 +275,7 @@ export const analysisOptionsSchema = z.object({
   allowPartialData: z.boolean().optional(),
   halt: z.boolean().optional(),
   haltReason: z.string().min(1).optional(),
+  expectedInstrumentId: z.string().min(1).optional(),
 });
 
 export const instrumentDriverSchema = z.object({

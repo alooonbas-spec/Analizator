@@ -1,6 +1,7 @@
 import {
   AssetClass,
   ContractType,
+  DataMode,
   SourceRank,
   TimeHorizon,
   type Instrument,
@@ -225,6 +226,7 @@ export function baseSnapshot(input: {
   return {
     asOf: AS_OF,
     instrument: { ...input.instrument },
+    dataMode: DataMode.DEMO,
     quote: {
       price,
       bid: Math.max(input.instrument.tickSize, price - halfSpread),
@@ -802,16 +804,152 @@ export const ethusd: Instrument = instrument({
 });
 
 export function eurusdSnapshot(): MarketSnapshot {
-  const snap = forexSnapshot();
-  snap.instrument = eurusd;
-  snap.relativeValue = snap.relativeValue.map((item) => ({ ...item, pair: eurusd.symbol }));
+  const snap = baseSnapshot({ instrument: eurusd, startPrice: 1.08, seed: 111, bullish: true });
+  snap.fundamentals = [
+    {
+      name: "interest rates",
+      value: 0.5,
+      unit: "pp differential",
+      directionHint: 0.3,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: bankSource(),
+      notes: "EUR policy path narrowing versus USD",
+    },
+    {
+      name: "central banks",
+      value: 1,
+      directionHint: 0.25,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: bankSource(),
+    },
+    {
+      name: "inflation",
+      value: 2.4,
+      directionHint: 0.15,
+      timeHorizon: TimeHorizon.MEDIUM,
+      source: officialSource(),
+    },
+  ];
+  snap.macro = [
+    {
+      name: "Eurozone HICP",
+      actual: 2.4,
+      forecast: 2.5,
+      previous: 2.6,
+      importance: 75,
+      direction: -0.2,
+      marketExpectation: "disinflation continuing toward target",
+      expectedPersistence: 0.5,
+      timestamp: new Date(AS_OF.getTime() - 3 * 86_400_000),
+      source: officialSource(new Date(AS_OF.getTime() - 3 * 86_400_000)),
+    },
+  ];
+  snap.centralBank = [
+    {
+      institution: "ECB",
+      policyRate: 3.5,
+      expectedFutureRate: 3.25,
+      qeQtStance: "NEUTRAL",
+      forwardGuidance: "data-dependent, gradual easing bias",
+      source: bankSource(),
+    },
+    {
+      institution: "Fed",
+      policyRate: 5.25,
+      expectedFutureRate: 4.75,
+      qeQtStance: "QT",
+      forwardGuidance: "restrictive; expected future path vs ECB matters more than the spot funds rate",
+      source: bankSource(),
+    },
+  ];
+  snap.intermarket = [
+    {
+      name: "EUR",
+      peer: "rate differentials",
+      currentCorrelation: 0.42,
+      historicalCorrelation: 0.38,
+      timeframe: "D1",
+      stability: 0.55,
+      source: officialSource(),
+    },
+  ];
+  snap.sentiment = [
+    {
+      name: "speculative positioning",
+      value: 54,
+      scaleMin: 0,
+      scaleMax: 100,
+      source: officialSource(),
+    },
+  ];
+  snap.events = [
+    {
+      name: "ECB press conference",
+      category: "central bank",
+      timestamp: new Date(AS_OF.getTime() + 4 * 86_400_000),
+      importance: 65,
+      source: bankSource(),
+    },
+  ];
   return stampSlow(snap);
 }
 
 export function ethusdSnapshot(): MarketSnapshot {
-  const snap = cryptoSnapshot();
-  snap.instrument = ethusd;
-  snap.relativeValue = snap.relativeValue.map((item) => ({ ...item, pair: ethusd.symbol }));
+  const snap = baseSnapshot({ instrument: ethusd, startPrice: 3_200, seed: 121, bullish: true });
+  snap.fundamentals = [
+    {
+      name: "on-chain metrics",
+      value: 0.024,
+      unit: "staking yield",
+      directionHint: 0.2,
+      timeHorizon: TimeHorizon.SHORT,
+      source: exchangeSource(),
+    },
+    {
+      name: "ETF flows",
+      value: 45,
+      directionHint: 0.3,
+      timeHorizon: TimeHorizon.SHORT,
+      source: officialSource(),
+    },
+    {
+      name: "funding",
+      value: 0.008,
+      directionHint: -0.1,
+      timeHorizon: TimeHorizon.IMMEDIATE,
+      source: exchangeSource(),
+    },
+  ];
+  snap.sentiment = [
+    {
+      name: "funding",
+      value: 0.008,
+      scaleMin: -0.1,
+      scaleMax: 0.1,
+      source: exchangeSource(),
+    },
+    {
+      name: "ETF flows",
+      value: 45,
+      scaleMin: -100,
+      scaleMax: 100,
+      source: officialSource(),
+    },
+  ];
+  snap.liquidity = {
+    liquidityScore: 70,
+    openInterest: 5_400,
+    volume: 620_000,
+    spread: 0.5,
+    source: exchangeSource(),
+  };
+  snap.costs = { ...snap.costs, funding: 0.008, exchangeFees: 1.5 };
+  snap.orderFlow = {
+    imbalance: 0.14,
+    delta: 65,
+    source: exchangeSource(),
+    notes: "synthetic tape fields for tests — not a live book",
+  };
   return stampSlow(snap);
 }
 
