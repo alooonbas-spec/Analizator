@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { CentralBankEngine, MarketStructureEngine, AdaptiveLearningEngine, ExpectedValueEngine, FactorKey, NoTradeEngine, RiskRewardEngine, MomentumEngine, SignalEngine, DataSufficiency } from "../src/index.js";
+import { CentralBankEngine, MarketStructureEngine, AdaptiveLearningEngine, ExpectedValueEngine, FactorKey, ModelValidationEngine, NoTradeEngine, RiskRewardEngine, MomentumEngine, SignalEngine, DataSufficiency } from "../src/index.js";
+import type { ClosedTrade } from "../src/index.js";
 import { candleSchema } from "../src/schemas/index.js";
 import { generateCandles, bankSource, AS_OF, bondSnapshot, exchangeSource } from "./fixtures.js";
-import { MIN_WEIGHT_UPDATE_SAMPLE } from "../src/constants.js";
+import { MIN_VALIDATION_SAMPLE, MIN_WEIGHT_UPDATE_SAMPLE } from "../src/constants.js";
 
 describe("CentralBankEngine", () => {
   it("uses expected future policy versus current policy, not the spot rate alone", () => {
@@ -133,6 +134,71 @@ describe("RiskRewardEngine", () => {
     });
     expect(levels?.stop).toBeDefined();
     expect(levels!.stop!).toBeLessThan(100);
+  });
+});
+
+function closedTrades(n: number): ClosedTrade[] {
+  return Array.from({ length: n }, (_, i) => ({
+    id: String(i),
+    instrument: "EURUSD",
+    assetClass: "FOREX",
+    timeframe: "H1",
+    strategy: "SWING",
+    regime: "TREND_UP",
+    confidence: 60,
+    direction: "LONG",
+    entry: 1.1,
+    stop: 1.09,
+    exit: 1.11,
+    pnl: 100,
+    r: 1,
+    mae: 0.2,
+    mfe: 1,
+    durationMs: 1000,
+    slippage: 0,
+    commission: 0,
+    reasonForEntry: "test",
+    reasonForExit: "target",
+    ruleViolations: [],
+    openedAt: AS_OF,
+    closedAt: AS_OF,
+  }));
+}
+
+describe("ModelValidationEngine", () => {
+  it("passes a strategy with a sufficient out-of-sample size, no bias flags, and no fragile drawdown", () => {
+    const report = new ModelValidationEngine().validate({
+      inSample: closedTrades(200),
+      outOfSample: closedTrades(MIN_VALIDATION_SAMPLE),
+    });
+    expect(report.passed).toBe(true);
+  });
+
+  it("does not pass a strategy flagged with a regime-fragile drawdown even with a sufficient sample", () => {
+    const report = new ModelValidationEngine().validate({
+      inSample: closedTrades(200),
+      outOfSample: closedTrades(MIN_VALIDATION_SAMPLE),
+      maxDrawdownR: -9,
+    });
+    expect(report.passed).toBe(false);
+    expect(report.reasons.some((r) => r.includes("regime-fragile"))).toBe(true);
+  });
+
+  it("does not pass a strategy with look-ahead bias flagged", () => {
+    const report = new ModelValidationEngine().validate({
+      inSample: closedTrades(200),
+      outOfSample: closedTrades(MIN_VALIDATION_SAMPLE),
+      flags: { lookAheadBias: true },
+    });
+    expect(report.passed).toBe(false);
+  });
+
+  it("does not pass an undersized out-of-sample set", () => {
+    const report = new ModelValidationEngine().validate({
+      inSample: closedTrades(200),
+      outOfSample: closedTrades(MIN_VALIDATION_SAMPLE - 1),
+    });
+    expect(report.passed).toBe(false);
   });
 });
 
