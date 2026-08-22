@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CentralBankEngine, MarketStructureEngine, AdaptiveLearningEngine, FactorKey, RiskRewardEngine, MomentumEngine, SignalEngine, DataSufficiency } from "../src/index.js";
+import { CentralBankEngine, MarketStructureEngine, AdaptiveLearningEngine, ExpectedValueEngine, FactorKey, RiskRewardEngine, MomentumEngine, SignalEngine, DataSufficiency } from "../src/index.js";
 import { candleSchema } from "../src/schemas/index.js";
 import { generateCandles, bankSource, AS_OF, bondSnapshot, exchangeSource } from "./fixtures.js";
 import { MIN_WEIGHT_UPDATE_SAMPLE } from "../src/constants.js";
@@ -133,6 +133,31 @@ describe("RiskRewardEngine", () => {
     });
     expect(levels?.stop).toBeDefined();
     expect(levels!.stop!).toBeLessThan(100);
+  });
+});
+
+describe("ExpectedValueEngine", () => {
+  it("subtracts supplied costs from a below-floor sample, not just from a validated one", () => {
+    const belowFloor = new ExpectedValueEngine().value({ sampleSize: 10, expectancyR: 0.5 }, 0.2);
+    expect(belowFloor).toBeCloseTo(0.3, 10);
+  });
+
+  it("returns the raw expectancy for a below-floor sample when no cost is supplied", () => {
+    const belowFloor = new ExpectedValueEngine().value({ sampleSize: 10, expectancyR: 0.5 });
+    expect(belowFloor).toBe(0.5);
+  });
+
+  it("returns undefined rather than inventing an expectancy when none is supplied", () => {
+    expect(new ExpectedValueEngine().value(undefined)).toBeUndefined();
+    expect(new ExpectedValueEngine().value({ sampleSize: 10 })).toBeUndefined();
+  });
+
+  it("derives expectancy from win rate and average R once the sample clears the floor", () => {
+    const derived = new ExpectedValueEngine().value(
+      { sampleSize: 40, winRate: 0.5, averageWinR: 2, averageLossR: -1 },
+      0.1,
+    );
+    expect(derived).toBeCloseTo(0.5 * 2 - 0.5 * 1 - 0.1, 10);
   });
 });
 
