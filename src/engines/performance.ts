@@ -105,11 +105,24 @@ function slice(key: string, trades: readonly ClosedTrade[]): PerformanceSlice {
     expectancy: rs.reduce((s, v) => s + v, 0) / rs.length,
     profitFactor: grossLoss === 0 ? undefined : grossWin / grossLoss,
     averageR: rs.reduce((s, v) => s + v, 0) / rs.length,
-    medianR: rs[Math.floor(rs.length / 2)],
+    medianR: median(rs),
     maxDrawdown: maxDrawdown(equity),
     sharpe: sharpe(rs),
     sortino: sortino(rs),
   };
+}
+
+function median(sorted: readonly number[]): number | undefined {
+  if (sorted.length === 0) {
+    return undefined;
+  }
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) {
+    return sorted[mid];
+  }
+  const lower = sorted[mid - 1];
+  const upper = sorted[mid];
+  return lower === undefined || upper === undefined ? undefined : (lower + upper) / 2;
 }
 
 function runningEquity(trades: readonly ClosedTrade[]): number[] {

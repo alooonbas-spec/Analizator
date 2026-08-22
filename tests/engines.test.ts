@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CentralBankEngine, MarketStructureEngine, AdaptiveLearningEngine, ExpectedValueEngine, FactorKey, ModelValidationEngine, NoTradeEngine, RiskRewardEngine, MomentumEngine, SignalEngine, DataSufficiency } from "../src/index.js";
+import { CentralBankEngine, MarketStructureEngine, AdaptiveLearningEngine, ExpectedValueEngine, FactorKey, ModelValidationEngine, NoTradeEngine, PerformanceEngine, RiskRewardEngine, MomentumEngine, SignalEngine, DataSufficiency } from "../src/index.js";
 import type { ClosedTrade } from "../src/index.js";
 import { candleSchema } from "../src/schemas/index.js";
 import { generateCandles, bankSource, AS_OF, bondSnapshot, exchangeSource } from "./fixtures.js";
@@ -164,6 +164,63 @@ function closedTrades(n: number): ClosedTrade[] {
     closedAt: AS_OF,
   }));
 }
+
+function tradeWithR(r: number, closedAt = AS_OF): ClosedTrade {
+  return {
+    id: `r-${r}-${closedAt.getTime()}`,
+    instrument: "EURUSD",
+    assetClass: "FOREX",
+    timeframe: "H1",
+    strategy: "SWING",
+    regime: "TREND_UP",
+    confidence: 60,
+    direction: "LONG",
+    entry: 1.1,
+    stop: 1.09,
+    exit: 1.1 + r * 0.01,
+    pnl: r * 100,
+    r,
+    mae: 0.2,
+    mfe: Math.max(r, 0.2),
+    durationMs: 1000,
+    slippage: 0,
+    commission: 0,
+    reasonForEntry: "test",
+    reasonForExit: r > 0 ? "target" : "stop",
+    ruleViolations: [],
+    openedAt: AS_OF,
+    closedAt,
+  };
+}
+
+describe("PerformanceEngine", () => {
+  it("averages the two middle values for an even-sized R sample", () => {
+    const slice = new PerformanceEngine().summarize([tradeWithR(-1), tradeWithR(1), tradeWithR(2), tradeWithR(4)]);
+    expect(slice.medianR).toBeCloseTo(1.5, 10);
+  });
+
+  it("returns the middle value for an odd-sized R sample", () => {
+    const slice = new PerformanceEngine().summarize([tradeWithR(-1), tradeWithR(3), tradeWithR(9)]);
+    expect(slice.medianR).toBe(3);
+  });
+
+  it("computes win rate, expectancy, and profit factor from closed R", () => {
+    const slice = new PerformanceEngine().summarize([tradeWithR(2), tradeWithR(-1), tradeWithR(-1)]);
+    expect(slice.winRate).toBeCloseTo(1 / 3, 10);
+    expect(slice.expectancy).toBeCloseTo(0, 10);
+    expect(slice.profitFactor).toBeCloseTo(1, 10);
+  });
+
+  it("tracks max drawdown from a prior peak along the closed-trade equity curve, ordered by close time", () => {
+    const day = (n: number) => new Date(AS_OF.getTime() + n * 86_400_000);
+    const slice = new PerformanceEngine().summarize([
+      tradeWithR(-1, day(2)),
+      tradeWithR(3, day(0)),
+      tradeWithR(-1, day(1)),
+    ]);
+    expect(slice.maxDrawdown).toBeCloseTo(-2, 10);
+  });
+});
 
 describe("ModelValidationEngine", () => {
   it("passes a strategy with a sufficient out-of-sample size, no bias flags, and no fragile drawdown", () => {
